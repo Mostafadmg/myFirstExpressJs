@@ -21,7 +21,6 @@ function authorInitial(name) {
 export function ListingDetailPage() {
   const { id } = useParams();
   const { currentUser } = useAuth();
-
   const [listing, setListing] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [comments, setComments] = useState([]);
@@ -31,10 +30,6 @@ export function ListingDetailPage() {
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState(null);
 
-  // Runs again whenever `id` changes (navigating from one listing straight
-  // to another re-triggers this effect because `id` is in the dependency
-  // array) — that's the correct, intentional use of a dependency array,
-  // unlike the earlier bug where the effect depended on its own output.
   useEffect(() => {
     setStatus("loading");
     setShowAllReviews(false);
@@ -110,12 +105,13 @@ export function ListingDetailPage() {
     reviews.some(
       (review) =>
         review.authorName === currentUser.name ||
-        (review.userId != null &&
-          String(review.userId) === String(currentUser.id)),
+        (review.userId != null && String(review.userId) === String(currentUser.id)),
     );
 
   const visibleReviews = showAllReviews ? reviews : reviews.slice(0, FEEDBACK_PREVIEW);
-  const visibleComments = showAllComments ? comments : comments.slice(0, FEEDBACK_PREVIEW);
+  const visibleComments = showAllComments
+    ? comments
+    : comments.slice(0, FEEDBACK_PREVIEW);
   const hiddenReviewCount = Math.max(reviews.length - FEEDBACK_PREVIEW, 0);
   const hiddenCommentCount = Math.max(comments.length - FEEDBACK_PREVIEW, 0);
 
@@ -165,9 +161,11 @@ export function ListingDetailPage() {
           <p>{listing.description}</p>
 
           <div className="row">
-            <Link to={`/listings/${id}/edit`} className="btn secondary">
-              Edit listing
-            </Link>
+            {currentUser && String(currentUser.id) === String(listing.sellerId) && (
+              <Link to={`/listings/${id}/edit`} className="btn secondary">
+                Edit listing
+              </Link>
+            )}
             {currentUser && listing.type === LISTING_TYPE.PRODUCT && (
               <>
                 <button className="btn" type="button" onClick={handleAddToCart}>
@@ -205,7 +203,9 @@ export function ListingDetailPage() {
         </div>
 
         {reviews.length === 0 ? (
-          <p className="feedback-empty muted">No reviews yet. Be the first to share your experience.</p>
+          <p className="feedback-empty muted">
+            No reviews yet. Be the first to share your experience.
+          </p>
         ) : (
           <ul className="feedback-list">
             {visibleReviews.map((review) => (
@@ -219,7 +219,9 @@ export function ListingDetailPage() {
                     <RatingStars rating={review.rating} />
                   </div>
                 </div>
-                {review.comment ? <p className="feedback-body">{review.comment}</p> : null}
+                {review.comment ? (
+                  <p className="feedback-body">{review.comment}</p>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -231,9 +233,7 @@ export function ListingDetailPage() {
             className="btn link feedback-toggle"
             onClick={() => setShowAllReviews((open) => !open)}
           >
-            {showAllReviews
-              ? "Show fewer reviews"
-              : `Show all ${reviews.length} reviews`}
+            {showAllReviews ? "Show fewer reviews" : `Show all ${reviews.length} reviews`}
           </button>
         )}
 
@@ -281,7 +281,9 @@ export function ListingDetailPage() {
         </div>
 
         {comments.length === 0 ? (
-          <p className="feedback-empty muted">Ask a question or leave a note for other shoppers.</p>
+          <p className="feedback-empty muted">
+            Ask a question or leave a note for other shoppers.
+          </p>
         ) : (
           <ul className="feedback-list">
             {visibleComments.map((comment) => (
@@ -293,7 +295,9 @@ export function ListingDetailPage() {
                   <div>
                     <p className="feedback-name">{comment.authorName || "Shopper"}</p>
                     {comment.createdAt ? (
-                      <p className="feedback-meta muted">{formatDateTime(comment.createdAt)}</p>
+                      <p className="feedback-meta muted">
+                        {formatDateTime(comment.createdAt)}
+                      </p>
                     ) : null}
                   </div>
                 </div>
@@ -317,7 +321,11 @@ export function ListingDetailPage() {
 
         {currentUser && (
           <form onSubmit={handleCommentSubmit} className="composer feedback-composer">
-            <input name="text" placeholder="Ask about sizing, pickup, or details…" required />
+            <input
+              name="text"
+              placeholder="Ask about sizing, pickup, or details…"
+              required
+            />
             <button className="btn secondary" type="submit">
               Post comment
             </button>

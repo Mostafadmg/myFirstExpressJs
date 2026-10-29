@@ -47,11 +47,11 @@ export function LoginPage() {
         No account? <Link to="/register">Sign up</Link> · <Link to="/forgot-password">Forgot password?</Link>
       </p>
       <div className="card demo-accounts">
-        <p className="eyebrow">Try a placeholder account</p>
-        <p>Password for all three is <strong>password</strong></p>
+        <p className="eyebrow">Try a seeded account</p>
+        <p>Password for these accounts is <strong>marketspace123</strong></p>
         <p className="muted">lina@marketspace.test — buyer</p>
         <p className="muted">mostafa@marketspace.test — seller</p>
-        <p className="muted">admin@marketspace.test — admin</p>
+        <p className="muted">idris@marketspace.test — admin</p>
       </div>
     </div>
   );

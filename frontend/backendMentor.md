@@ -112,6 +112,27 @@ as binding, not as background flavor text.
 
 ## Current state — read this before doing anything
 
+### Current checkpoint — 2026-10-29 (supersedes the historical starting snapshot below)
+
+- Marketspace now has a real Express 5 + PostgreSQL backend. `USE_PLACEHOLDER_API` is false. Public listings, categories, search, profiles, and comment/review reads are implemented.
+- Registration/login use Argon2 and regenerate the session before assigning `userId` and responding. PostgreSQL sessions, HttpOnly cookies, `/auth/me`, logout, and frontend cookie inclusion are implemented. Session restoration, callbacks, and regeneration have been taught; implementation does not establish complete security or automated coverage.
+- `requireAuth` and `requireListingOwner` protect listing mutations; photo ownership runs before upload. The learner reports implementing and checking the owner-only Edit link.
+- `requireAdmin` is implemented and queries the user's current database role, but real admin endpoints are unfinished.
+- Resume with real `GET /api/admin/users?page=&limit=` matching `src/api/adminApi.js` and `ManageUsersPage.jsx`. The controller is empty. `routes/admin.js` currently contains incomplete `router.get("users", requireAuth)`; it needs `/users`, both middleware, the controller, and mounting at `/api/admin` (verify current files before teaching).
+- A temporary `/api/listings/check` route remains in the listings router. The learner rejected practice endpoints; remove it as part of the real admin integration, not as a separate exercise.
+- The admin page expects id/name/email/role/isBanned and paginated users. Checked-in users schema has no `is_banned`; adding it was proposed but execution is unconfirmed. Inspect actual database before assuming it exists. Store persistent schema changes in source too. A ban flag alone is not ban enforcement.
+- Admin UI is available at `/admin`, `/admin/users`, `/admin/listings`, but missing APIs mean it is not fully functional.
+- `progress.md` records the implementation checkpoint; historical verification entries are not fresh test results.
+
+### Updated pacing preferences
+
+- One meaningful step at a time, learner writes code; give small snippets/guides and explain unfamiliar mechanisms.
+- Move quickly through familiar import/router/controller skeletons; do not make repeated scaffolding the lesson. Focus on new SQL, response contracts, permissions, pagination, correctness, and failures.
+- Build actual existing UI/API features, not throwaway `/check` endpoints or newly invented features. Admin category creation was suggested but is not the agreed next task.
+- Keep the current React/Express/PostgreSQL stack; other frameworks are comparison material, not a reason to migrate.
+- Explain the real problem and intended outcome before implementation. Do not label already-working refresh/session behavior as broken.
+- Next sequence: admin user listing and role/ban management with enforcement; listing moderation; then choose subsequent marketplace resources from their existing contracts. Later checkout/bookings teach transactions and concurrency. Thread security, testing, and debugging into features; revisit advanced subjects progressively.
+
 **Prior completed project:** a raw Node.js (no Express) Animal Shelter REST
 API, built to feel the pain Express solves before Express was introduced.
 Lives in a separate repo (`animal-shelter-frontend/backend`), not this one.

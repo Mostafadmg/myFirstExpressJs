@@ -13,21 +13,13 @@ export function AuthProvider({ children }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // On page load, if a token exists, ask the backend who it belongs to.
-    // Runs once (empty dependency array) â€” don't repeat the infinite-loop
-    // mistake from the Animal Shelter project.
+    // On page load, ask the backend who owns the browser's session cookie.
+    // The browser sends that HttpOnly cookie through the shared request helper.
     async function loadUser() {
       try {
-        // No saved token means a fresh visit. Sign in as the test seller
-        // so the navbar, cart, and new listings all have a user. A token
-        // that is already saved (a different login) is left alone.
         if (!getToken() && USE_PLACEHOLDER_API) {
           const user = await loginApi(TEST_ACCOUNT.email, TEST_ACCOUNT.password);
           setCurrentUser(user);
-          return;
-        }
-        if (!getToken()) {
-          setCurrentUser(null);
           return;
         }
         const user = await getCurrentUser();

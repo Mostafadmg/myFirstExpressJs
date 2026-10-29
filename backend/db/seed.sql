@@ -7,7 +7,9 @@ INSERT INTO users (
   bio,
   location,
   avatar_path,
-  cover_photo_path
+  cover_photo_path,
+  email,
+  password_hash
 )
 VALUES
   (
@@ -16,7 +18,9 @@ VALUES
     'I make small-batch goods and teach Saturday workshops.',
     'Cairo',
     'profiles/avatars/mostafa-adel.png',
-    'profiles/covers/mostafa-adel-cover.png'
+    'profiles/covers/mostafa-adel-cover.png',
+    'mostafa@marketspace.test',
+    '$argon2id$v=19$m=65536,p=4,t=3$+g4lbEXAGtG57NLqbbJV3g$0Rl/JlIXviVAp6rfWZfQHxanzLZpGa3+Tdl4QXisSA8'
   ),
   (
     'Nora Hale',
@@ -24,7 +28,9 @@ VALUES
     'Ceramics, slow mornings, and one-hour lessons.',
     'Portland',
     'profiles/avatars/nora-hale.png',
-    'profiles/covers/nora-hale-cover.png'
+    'profiles/covers/nora-hale-cover.png',
+    'nora@marketspace.test',
+    '$argon2id$v=19$m=65536,p=4,t=3$Jc/UBwSTt+zmyHMeRrG4WA$w18wQ2cCKTQR+CzRGqkh0tS9T80c9Tcg/yK6k5FekC4'
   ),
   (
     'Lina Ortega',
@@ -32,7 +38,9 @@ VALUES
     'Collecting objects that will still look right in ten years.',
     'Lisbon',
     'profiles/avatars/lina-ortega.png',
-    'profiles/covers/lina-ortega-cover.png'
+    'profiles/covers/lina-ortega-cover.png',
+    'lina@marketspace.test',
+    '$argon2id$v=19$m=65536,p=4,t=3$b847BLJderaZAhZuWutTtA$T2g0ignbovgrNkEa8eno423C1+WMoS8E5bhEAn3Zpoc'
   ),
   (
     'Idris Cole',
@@ -40,7 +48,9 @@ VALUES
     'Keeps the floor honest.',
     'London',
     'profiles/avatars/idris-cole.png',
-    'profiles/covers/idris-cole-cover.png'
+    'profiles/covers/idris-cole-cover.png',
+    'idris@marketspace.test',
+    '$argon2id$v=19$m=65536,p=4,t=3$Ovu1/yHqkLjAwrVDa1AVMg$bqnsXP3Z1fkElqODM++X3EAD641Nt9yZ6yikDXNXqpE'
   ),
   (
     'Amina Yusuf',
@@ -48,7 +58,9 @@ VALUES
     'Finding useful objects made with care.',
     'Nairobi',
     'profiles/avatars/amina-yusuf.png',
-    'profiles/covers/amina-yusuf-cover.png'
+    'profiles/covers/amina-yusuf-cover.png',
+    'amina@marketspace.test',
+    '$argon2id$v=19$m=65536,p=4,t=3$kGEHO4NykpPkWI3v4sma6Q$nYJjCiwOGHG870DzxxL2u61U2RRpeCNWCsxh3uhk02M'
   ),
   (
     'Jules Martin',
@@ -56,7 +68,9 @@ VALUES
     'Interested in good design and things built to last.',
     'Montreal',
     'profiles/avatars/jules-martin.png',
-    'profiles/covers/jules-martin-cover.png'
+    'profiles/covers/jules-martin-cover.png',
+    'jules@marketspace.test',
+    '$argon2id$v=19$m=65536,p=4,t=3$H7nlezIcYVIHV8ikqNPc7g$cBPRw4oGBZoPg3mbHu5gccdxecMVzPusX8Wi2tgrTE4'
   ),
   (
     'Sana Rahman',
@@ -64,7 +78,9 @@ VALUES
     'Plants, handmade pieces, and a calmer home.',
     'Dhaka',
     'profiles/avatars/sana-rahman.png',
-    'profiles/covers/sana-rahman-cover.png'
+    'profiles/covers/sana-rahman-cover.png',
+    'sana@marketspace.test',
+    '$argon2id$v=19$m=65536,p=4,t=3$CYl2/Iy8eoS4YsbX2FQHfA$moABWUBgOECY+i+RXsywDp+ozNM0AsdWDZ/VPYOGCaA'
   ),
   (
     'Owen Price',
@@ -72,7 +88,9 @@ VALUES
     'Looking for thoughtful gifts from independent makers.',
     'Bristol',
     'profiles/avatars/owen-price.png',
-    'profiles/covers/owen-price-cover.png'
+    'profiles/covers/owen-price-cover.png',
+    'owen@marketspace.test',
+    '$argon2id$v=19$m=65536,p=4,t=3$fhDDj/UIZgOMF8RGvD/xag$c24oGfZf5OMv2TumY0vQ6KPFnDrXXfJdgfRwjRkDRUY'
   )
 ON CONFLICT (name) DO UPDATE
 SET
@@ -80,8 +98,10 @@ SET
   bio = EXCLUDED.bio,
   location = EXCLUDED.location,
   avatar_path = EXCLUDED.avatar_path,
-  cover_photo_path = EXCLUDED.cover_photo_path;
-
+  cover_photo_path = EXCLUDED.cover_photo_path,
+  email = EXCLUDED.email,
+  password_hash = EXCLUDED.password_hash;
+-- ---------------------------------------------------------------------------------------------------------------------------------------------------
 
 INSERT INTO categories (slug, name)
 VALUES

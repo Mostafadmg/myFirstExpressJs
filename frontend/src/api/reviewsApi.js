@@ -1,13 +1,8 @@
-import { API_BASE_URL, request } from "./config.js";
+import { request } from "./config.js";
 
 // GET /api/listings/:listingId/reviews from Express, not the placeholder list.
 export async function getReviewsForListing(listingId) {
-  const response = await fetch(`${API_BASE_URL}/listings/${listingId}/reviews`);
-  if (!response.ok) {
-    const data = await response.json().catch(() => null);
-    throw new Error(data?.message || "Failed to fetch reviews.");
-  }
-  return response.json();
+  return request(`/listings/${listingId}/reviews`);
 }
 
 // Expects: POST /api/listings/:listingId/reviews  body: { rating, comment }

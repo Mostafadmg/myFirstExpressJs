@@ -8,21 +8,32 @@ import searchRouter from "./routes/search.js";
 import { pool } from "./db.js";
 import { FRONTEND_ORIGIN, PORT } from "./config.js";
 import { errorHandler, notFound } from "./middleware/errorHandlers.js";
+import authRouter from "./routes/auth.js";
+import { sessionMiddleware } from "./session.js";
 
 export const app = express();
+
+// START OF MIDDLEWARE
 
 app.use(
   cors({
     origin: FRONTEND_ORIGIN,
+    credentials: true,
   }),
 );
 
+app.use(sessionMiddleware);
+
 app.use(express.json());
+
+// END OF MIDDLEWARE
+
 app.use("/photos", express.static("photos"));
 app.use("/api/listings", listingsRouter);
 app.use("/api/categories", categoryRouter);
 app.use("/api/users", usersRouter);
 app.use("/api/search", searchRouter);
+app.use("/api/auth", authRouter);
 
 app.get("/api/health", async (req, res) => {
   await pool.query("SELECT 1");

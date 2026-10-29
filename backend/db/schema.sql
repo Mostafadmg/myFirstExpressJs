@@ -16,7 +16,9 @@ CREATE TABLE users (
   bio TEXT,
   location TEXT,
   avatar_path TEXT,
-  cover_photo_path TEXT
+  cover_photo_path TEXT,
+  email TEXT NOT NULL UNIQUE,
+  password_hash text NOT NULL
 );
 
 CREATE TABLE categories (

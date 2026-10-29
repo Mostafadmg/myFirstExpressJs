@@ -1,10 +1,33 @@
 # Marketspace project progress
 
-Last updated: 2026-10-19
+Last updated: 2026-10-29
 
-## Current milestone: public marketplace foundation — complete
+## Current learning checkpoint
 
-The app has a working Express/PostgreSQL foundation for public marketplace browsing. Authentication is the next major project phase. Logged-in features that require a trusted user identity are intentionally not called complete; finish them after authentication.
+- Authentication lifecycle taught: cookie vs session vs user ID, PostgreSQL restoration, React refresh and `/auth/me`, logout, expiration concepts, callbacks, and session regeneration.
+- Login and signup regenerate sessions before assigning userId and sending successful responses (inspected in source).
+- `requireAuth`, listing ownership for PATCH/DELETE/photo uploads, and `requireAdmin` are implemented. The learner reports the frontend owner-only Edit link works.
+- In progress: real admin users API, not practice routes. `adminController.js` has an empty `getAllUsers`; `routes/admin.js` has incomplete `router.get("users", requireAuth)`. Complete the protected `/users` route and mount `/api/admin`, then implement safe field selection and pagination to match the existing UI.
+- Temporary `/api/listings/check` still exists; remove during admin integration. Admin user/listing pages exist but their backend features are not complete.
+- The source schema lacks `is_banned`; adding it was proposed, not confirmed in the live DB. Check before applying and keep schema source aligned. Ban enforcement is not implemented.
+- Teaching: one meaningful step at a time, guide learner-written code, skip repetitive skeleton drills, and implement actual frontend contracts. Do not introduce unrelated tools or migrations to a different stack.
+
+## Remaining backend learning path
+
+1. Real admin APIs: paginated user listing, role changes, bans with server enforcement, listing moderation, and statistics where supported by real data.
+2. Authenticated comments/reviews, favorites and follows, profile edits/uploads; follow existing API contracts and define resource-specific permissions.
+3. Cart and orders/checkout: relational modelling, transactions, stock concurrency, and idempotency.
+4. Service availability/bookings: conflict prevention and locking; messaging/notifications as further resources.
+5. Password reset, session/security hardening (including CSRF and rate limiting), integration tests for identity and authorization, and debugging practice.
+6. Migrations, advanced SQL/indexes/EXPLAIN, architecture/refactoring, performance/caching, queues, deployment/CI, observability, and deeper Node internals as the app needs them.
+
+This is a learning sequence, not a claim that earlier curriculum phases are fully mastered. Existing verification below is historical and was not rerun for this documentation update.
+
+## Overall progress estimate: about 55%
+
+This is a rough estimate against the roadmap in this document: the public marketplace foundation is complete, authentication and sessions are substantially implemented, and authenticated marketplace features plus production engineering remain. It is not a test-coverage or code-completion metric.
+
+## Public marketplace foundation — complete
 
 ### Backend and data
 
@@ -31,24 +54,36 @@ The app has a working Express/PostgreSQL foundation for public marketplace brows
 - Live checks: health, listing filters/detail, global search, user profile, validation errors, and JSON 404.
 - Responsive check at 390px viewport: no horizontal overflow; browser console reported zero errors.
 
-## Next major phase: authentication
+## Authentication and sessions — in progress
 
-1. Decide the account identity model and add unique email plus password-hash columns (never store plain-text passwords).
-2. Registration and login with password hashing, safe validation, and clear error behavior.
-3. Choose and implement cookie sessions (compare with JWT first, as part of the lesson).
-4. Replace placeholder AuthContext identity with server-backed login/session state.
-5. Add authentication middleware and authorization rules, starting with listing ownership; replace the hard-coded seller ID.
-6. Test authenticated and unauthenticated access, ownership, logout, and session expiry.
+### Implemented
+
+- User records have unique email and password-hash columns; seeded passwords are Argon2 hashes.
+- Login and signup request validation use Zod. Signup trims the name, normalizes email to lowercase, and requires a password of at least eight characters.
+- Login verifies Argon2 password hashes and stores the user ID in `req.session`.
+- Signup rejects an existing email with HTTP 409, hashes the password, creates a buyer account, and stores its ID in the session.
+- `express-session` uses `connect-pg-simple` with the PostgreSQL `user_sessions` table and an HttpOnly, SameSite=Lax cookie.
+- CORS allows the configured frontend origin with credentials; the frontend shared API helper includes cookies on requests.
+- `/api/auth/me` restores the current user from the session. `/api/auth/logout` destroys the stored session and clears the browser cookie.
+- Frontend auth context uses the session-backed `/me` endpoint. API modules use the shared request helper for consistent cookie handling.
+- Login page demo credentials now match the seeded backend accounts (`marketspace123`).
+
+### Remaining
+
+- Verify successful signup, duplicate-email response, login, refresh persistence, logout, and session expiry against the running app and PostgreSQL.
+- Add automated tests for authentication and sessions.
+- Finish wiring role-based authorization into real admin APIs and test allowed/rejected requests. Listing mutation authentication/ownership and session-derived seller identity are already implemented.
+- Verify regeneration behavior; review remaining CSRF and production HTTPS/proxy configuration. Regeneration code is already present in login/signup.
 
 ## Features intentionally after authentication
 
-These UI flows exist, but several still call the frontend placeholder/demo service or require a real authenticated user. Do not describe them as backed by Express yet:
+These UI flows exist, but several still call the frontend placeholder/demo service or require further backend routes and authorization. Do not describe them as fully backed by Express yet:
 
 - Cart, checkout, favorites, and orders.
 - Service booking and booking management.
 - Create/edit/delete comments and reviews.
 - Follow/unfollow and notifications/messages.
-- Registration/login and account-only pages.
+- Password reset and other account-only flows beyond implemented signup/login/session endpoints.
 - Admin operations and listing ownership restrictions.
 
 Implement them resource by resource after identity and authorization are real. The public comments and reviews GET endpoints are implemented.

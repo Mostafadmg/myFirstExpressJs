@@ -1,4 +1,4 @@
-import { API_BASE_URL, request } from "./config.js";
+import { request } from "./config.js";
 
 export async function getUserProfile(userId) {
   try {
@@ -10,14 +10,7 @@ export async function getUserProfile(userId) {
       u4: 2, // Nora Hale
     };
     const databaseUserId = placeholderIdToDatabaseId[userId] ?? userId;
-    const response = await fetch(`${API_BASE_URL}/users/${databaseUserId}`);
-
-    if (!response.ok) {
-      const failure = await response.json().catch(() => null);
-      throw new Error(failure?.message || `User request failed (${response.status}).`);
-    }
-    const data = await response.json();
-    return data;
+    return await request(`/users/${databaseUserId}`);
   } catch (err) {
     console.error(err);
     throw err;

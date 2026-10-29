@@ -4,6 +4,7 @@ import { pool } from "../db.js";
 import { photoUrl } from "../config.js";
 
 export async function createListing(req, res) {
+  const user = req.session.userId;
   const categoryResult = await pool.query(
     `--sql
       SELECT
@@ -36,15 +37,7 @@ export async function createListing(req, res) {
           seller_id
         )
       VALUES
-        (
-          $1,
-          $2,
-          $3,
-          $4,
-          $5,
-          $6,
-          $7
-        )
+        ($1, $2, $3, $4, $5, $6, $7)
       RETURNING
         *
     `,
@@ -56,7 +49,7 @@ export async function createListing(req, res) {
       category.id,
       req.body.stock,
       // TODO: replace with logged-in user's id after auth
-      1,
+      user,
     ],
   );
 
@@ -184,9 +177,12 @@ export async function getListingById(req, res) {
         categories.name AS category,
         categories.slug AS "categoryId",
         (
-          SELECT AVG(reviews.rating)
-          FROM reviews
-          WHERE reviews.listing_id = listings.id
+          SELECT
+            AVG(reviews.rating)
+          FROM
+            reviews
+          WHERE
+            reviews.listing_id = listings.id
         ) AS "averageRating",
         COALESCE(
           json_agg(
@@ -265,9 +261,12 @@ export async function uploadListingPhotos(req, res) {
 
     const countResult = await client.query(
       `--sql
-        SELECT COALESCE(MAX(sort_order), -1) AS max_sort
-        FROM listing_photos
-        WHERE listing_id = $1
+        SELECT
+          COALESCE(MAX(sort_order), -1) AS max_sort
+        FROM
+          listing_photos
+        WHERE
+          listing_id = $1
       `,
       [listingId],
     );
@@ -278,8 +277,10 @@ export async function uploadListingPhotos(req, res) {
       const filePath = path.join("listings", file.filename).replace(/\\/g, "/");
       await client.query(
         `--sql
-          INSERT INTO listing_photos (listing_id, file_path, sort_order)
-          VALUES ($1, $2, $3)
+          INSERT INTO
+            listing_photos (listing_id, file_path, sort_order)
+          VALUES
+            ($1, $2, $3)
         `,
         [listingId, filePath, nextSort],
       );
@@ -354,10 +355,9 @@ export async function updateListing(req, res) {
 
   let categoryId = null;
   if (category !== undefined) {
-    const categoryResult = await pool.query(
-      "SELECT id FROM categories WHERE slug = $1",
-      [category],
-    );
+    const categoryResult = await pool.query("SELECT id FROM categories WHERE slug = $1", [
+      category,
+    ]);
     if (!categoryResult.rows[0]) {
       return res.status(400).json({ message: "Unknown category." });
     }
@@ -388,14 +388,14 @@ export async function updateListing(req, res) {
   `;
 
   const result = await pool.query(sql, [
-      title ?? null, // $1
-      description ?? null, // $2
-      priceInCents ?? null, // $3
-      type ?? null, // $4
-      hasStock, // $5: whether stock was supplied
-      stock ?? null, // $6: supplied stock value, including explicit null
-      categoryId, // $7
-      id, // $8
+    title ?? null, // $1
+    description ?? null, // $2
+    priceInCents ?? null, // $3
+    type ?? null, // $4
+    hasStock, // $5: whether stock was supplied
+    stock ?? null, // $6: supplied stock value, including explicit null
+    categoryId, // $7
+    id, // $8
   ]);
 
   const updatedListing = result.rows[0];
