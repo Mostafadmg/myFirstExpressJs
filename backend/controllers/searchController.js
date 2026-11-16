@@ -12,6 +12,7 @@ export async function search(req, res) {
           listings.title,
           listings.price AS "priceInCents",
           listings.type,
+          listings.stock,
           categories.name AS category,
           listing_photos.file_path AS "photoPath",
           (

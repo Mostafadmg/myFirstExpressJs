@@ -25,6 +25,19 @@ export function LoginPage() {
     }
   }
 
+  async function loginAsAdmin() {
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await login("idris@marketspace.test", "marketspace123");
+      navigate("/admin/users");
+    } catch (err) {
+      setError(err);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   return (
     <div className="page auth-page">
       <p className="eyebrow">Welcome back</p>
@@ -51,7 +64,14 @@ export function LoginPage() {
         <p>Password for these accounts is <strong>marketspace123</strong></p>
         <p className="muted">lina@marketspace.test — buyer</p>
         <p className="muted">mostafa@marketspace.test — seller</p>
-        <p className="muted">idris@marketspace.test — admin</p>
+        {import.meta.env.DEV && (
+          <p className="muted">
+            idris@marketspace.test — admin{" "}
+            <button type="button" className="btn" onClick={loginAsAdmin} disabled={isSubmitting}>
+              Log in as admin
+            </button>
+          </p>
+        )}
       </div>
     </div>
   );

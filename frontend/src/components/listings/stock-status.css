@@ -1,0 +1,10 @@
+.stock-status {
+  color: var(--moss);
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin: 10px 0 14px;
+}
+
+.stock-status-empty {
+  color: var(--danger);
+}

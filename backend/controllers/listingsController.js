@@ -111,6 +111,7 @@ export async function getListings(req, res) {
       listings.id,
       listings.title,
       listings.price AS "priceInCents",
+      listings.stock,
       (
         SELECT
           AVG(rating)
@@ -149,6 +150,7 @@ export async function getListings(req, res) {
     id: row.id,
     title: row.title,
     priceInCents: row.priceInCents,
+    stock: row.stock,
     type: row.type,
     category: row.category,
     photoUrl: row.file_path ? photoUrl(row.file_path) : null,
@@ -307,6 +309,7 @@ export async function getCommentsForListing(req, res) {
     SELECT
       comments.listing_id,
       comments.id,
+      comments.user_id AS "userId",
       comments.body AS text,
       users.name AS "authorName",
       comments.created_at AS "createdAt"

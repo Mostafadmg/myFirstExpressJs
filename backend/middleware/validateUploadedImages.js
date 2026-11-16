@@ -22,17 +22,20 @@ async function removeUploadedFiles(files = []) {
 }
 
 export async function validateUploadedImages(req, res, next) {
+  // Works for upload.array()/upload.fields() (req.files) and upload.single() (req.file).
+  const uploaded = req.files ?? (req.file ? [req.file] : []);
+
   try {
-    for (const file of req.files ?? []) {
+    for (const file of uploaded) {
       const actualMimeType = await readImageMimeType(file.path);
       if (!actualMimeType || actualMimeType !== file.mimetype) {
-        await removeUploadedFiles(req.files);
+        await removeUploadedFiles(uploaded);
         return res.status(400).json({ message: "An uploaded file is not a valid image matching its declared type." });
       }
     }
     return next();
   } catch (error) {
-    await removeUploadedFiles(req.files);
+    await removeUploadedFiles(uploaded);
     return next(error);
   }
 }

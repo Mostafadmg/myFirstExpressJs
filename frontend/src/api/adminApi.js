@@ -9,9 +9,10 @@ export async function getAllUsers(page = 1, limit = 20) {
   return request(`/admin/users?page=${page}&limit=${limit}`);
 }
 
-// Expects: PATCH /api/admin/users/:id/ban
-export async function banUser(userId) {
-  return request(`/admin/users/${userId}/ban`, { method: "PATCH" });
+// Expects: PATCH /api/admin/users/:id/ban  body: { isBanned: true | false }
+// One route bans (true) and unbans (false).
+export async function setUserBan(userId, isBanned) {
+  return request(`/admin/users/${userId}/ban`, { method: "PATCH", body: { isBanned } });
 }
 
 // Expects: PATCH /api/admin/users/:id/role  body: { role }

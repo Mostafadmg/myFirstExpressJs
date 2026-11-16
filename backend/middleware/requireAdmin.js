@@ -1,23 +1,13 @@
-import { pool } from "../db.js";
-
-export async function requireAdmin(req, res, next) {
-  const result = await pool.query("SELECT role FROM users WHERE id = $1", [
-    req.session.userId,
-  ]);
-
-  const user = result.rows[0];
-
-  if (!user) {
-    return res.status(401).json({
-      message: "You are not logged in ",
-    });
+// Authorization gate. Must run AFTER requireAuth, which loads req.currentUser
+// (fresh from the database, so a demoted admin loses access immediately).
+export function requireAdmin(req, res, next) {
+  if (!req.currentUser) {
+    return res.status(401).json({ message: "You must be logged in" });
   }
 
-  if (user.role !== "admin") {
-    return res.status(403).json({
-      message: "Admin access required",
-    });
+  if (req.currentUser.role !== "admin") {
+    return res.status(403).json({ message: "Admin access required" });
   }
 
-  next();
+  return next();
 }

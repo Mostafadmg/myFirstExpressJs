@@ -8,7 +8,7 @@ const PostgreSQLStore = connectPgSimple(session);
 const sessionStore = new PostgreSQLStore({
   pool,
   tableName: "user_sessions",
-  createTableIfMissing: true,
+  createTableIfMissing: false,
 });
 
 export const sessionMiddleware = session({

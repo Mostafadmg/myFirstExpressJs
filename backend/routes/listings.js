@@ -1,6 +1,5 @@
 import express from "express";
 import { requireAuth } from "../middleware/requireAuth.js";
-import { requireAdmin } from "../middleware/requireAdmin.js";
 
 import { upload } from "../middleware/multer.js";
 import {
@@ -22,12 +21,11 @@ import {
 } from "../middleware/listingValidations.js";
 import { ensureListingExists } from "../middleware/ensureListingExists.js";
 import { validateUploadedImages } from "../middleware/validateUploadedImages.js";
+import { createComment } from "../controllers/commentsController.js";
+import { createReview } from "../controllers/reviewsController.js";
+import { validateComment, validateReview } from "../middleware/socialValidations.js";
 
 const router = express.Router();
-router.get("/check", requireAuth, requireAdmin, (req, res) => {
-  return res.json({ message: "Admin access granted." });
-});
-
 router.post("/", requireAuth, validateListing, createListing);
 router.get("/", validatePage, getListings);
 router.get("/:id", validateId, getListingById);
@@ -42,6 +40,22 @@ router.post(
 );
 router.get("/:id/comments", validateId, getCommentsForListing);
 router.get("/:id/reviews", validateId, getReviewsForListing);
+router.post(
+  "/:id/comments",
+  requireAuth,
+  validateId,
+  ensureListingExists,
+  validateComment,
+  createComment,
+);
+router.post(
+  "/:id/reviews",
+  requireAuth,
+  validateId,
+  ensureListingExists,
+  validateReview,
+  createReview,
+);
 router.patch(
   "/:id",
   requireAuth,

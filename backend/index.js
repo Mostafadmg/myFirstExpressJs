@@ -10,7 +10,11 @@ import { FRONTEND_ORIGIN, PORT } from "./config.js";
 import { errorHandler, notFound } from "./middleware/errorHandlers.js";
 import authRouter from "./routes/auth.js";
 import { sessionMiddleware } from "./session.js";
-
+import adminRouter from "./routes/admin.js";
+import commentsRouter from "./routes/comments.js";
+import reviewsRouter from "./routes/reviews.js";
+import favoritesRouter from "./routes/favorites.js";
+import cartRouter from "./routes/cart.js";
 export const app = express();
 
 // START OF MIDDLEWARE
@@ -22,9 +26,14 @@ app.use(
   }),
 );
 
-app.use(sessionMiddleware);
-
 app.use(express.json());
+
+app.get("/api/health", async (req, res) => {
+  await pool.query("SELECT 1");
+  return res.json({ status: "ok", database: "ok" });
+});
+
+app.use(sessionMiddleware);
 
 // END OF MIDDLEWARE
 
@@ -34,11 +43,11 @@ app.use("/api/categories", categoryRouter);
 app.use("/api/users", usersRouter);
 app.use("/api/search", searchRouter);
 app.use("/api/auth", authRouter);
-
-app.get("/api/health", async (req, res) => {
-  await pool.query("SELECT 1");
-  return res.json({ status: "ok", database: "ok" });
-});
+app.use("/api/admin", adminRouter);
+app.use("/api/comments", commentsRouter);
+app.use("/api/reviews", reviewsRouter);
+app.use("/api/favorites", favoritesRouter);
+app.use("/api/cart", cartRouter);
 
 app.use(notFound);
 app.use(errorHandler);

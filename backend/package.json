@@ -5,7 +5,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --env-file=.env --test",
+    "test": "node --env-file=.env --test --test-concurrency=1",
     "dev": "node --watch --env-file=.env index.js"
   },
   "keywords": [],

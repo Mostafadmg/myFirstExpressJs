@@ -1,12 +1,27 @@
 import { request } from "./config.js";
 
-// Expects: POST /api/orders/checkout  body: { shippingAddress, paymentMethodStub }
-// This is the endpoint where a real backend must do this atomically in a
-// transaction: verify stock, decrement it, create the order + order_items,
-// and clear the cart. Skipping the transaction is how two buyers both
-// "win" the last item in stock (a race condition you'll learn to prevent).
-export async function checkout(shippingAddress) {
-  return request("/orders/checkout", { method: "POST", body: { shippingAddress } });
+// Live contract: backend/CHECKOUT_CONTRACT.md. No automatic demo fallback.
+// POST /api/orders/checkout, Idempotency-Key header, body:
+// { shippingAddress, deliveryMethod, expectedItems }
+// Returns { orderId, checkoutUrl } for the local mock provider on port 4243.
+// Backend must validate prices/stock, persist a pending order and safely handle
+// stock reservations/idempotency before creating the provider session.
+// Payment is confirmed by a verified webhook, never a browser redirect.
+export async function checkout(payload, idempotencyKey) {
+  return request("/orders/checkout", {
+    method: "POST",
+    body: payload,
+    headers: { "Idempotency-Key": idempotencyKey },
+  });
+}
+
+// Future server-side fake verification: same payment attempt, not a new order.
+export async function confirmCheckout(attemptId, idempotencyKey) {
+  return request(`/orders/checkout/${encodeURIComponent(attemptId)}/confirm`, {
+    method: "POST",
+    body: { approved: true },
+    headers: { "Idempotency-Key": idempotencyKey },
+  });
 }
 
 // Expects: GET /api/orders?page=&limit=

@@ -2180,3 +2180,43 @@ summary:focus-visible {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Basket count badge in the navbar */
+.nav-bag {
+  position: relative;
+  gap: 8px;
+}
+
+.nav-bag-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--clay);
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* - 2 + stepper on a listing that is already in the cart */
+.qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.qty-stepper .btn {
+  min-width: 44px;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.qty-stepper-value {
+  min-width: 84px;
+  text-align: center;
+  font-weight: 650;
+}

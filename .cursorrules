@@ -125,6 +125,8 @@ as binding, not as background flavor text.
 
 ## Current state — read this before doing anything
 
+**Formatting for this learner (applies to every reply):** keep explanations in short chunks, one small step at a time, with diagrams where they help. Large blocks of text are hard for him to follow. Never give a wall of text. Current status lives in `progress.md` (updated 2026-11-02).
+
 **Prior completed project:** a raw Node.js (no Express) Animal Shelter REST
 API, built to feel the pain Express solves before Express was introduced.
 Lives in a separate repo (`animal-shelter-frontend/backend`), not this one.
@@ -145,7 +147,7 @@ brand-new, much larger project.
 - **`frontend/`** — a React (Vite) app, already built and delivered as a UI
   **placeholder layer**, build-verified (`npm run build` succeeds, 63 source
   files). It is intentionally ahead of the backend.
-- **`backend/`** — Express + PostgreSQL in progress (updated 2026-10-18; see `progress.md` for the detailed status and backlog).
+- **`backend/`** — Express + PostgreSQL in progress (updated 2026-11-02; `progress.md` is the source of truth for current status, read it first).
   ESM: `"type": "module"`; `db.js` exports `pool`. Dev: `node --watch --env-file=.env index.js`
   from `backend/` (port 5000). **Both** `backend` and `frontend` dev servers must run
   for listing detail and home feed against Postgres.

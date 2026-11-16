@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth.js";
+import { useCart } from "../../hooks/useCart.js";
 import { ROLES } from "../../utils/constants.js";
 import { RoleGate } from "../common/RoleGate.jsx";
 
 export function Navbar() {
   const { currentUser, logout } = useAuth();
+  const { itemCount } = useCart();
   const [menuOpen, setMenuOpen] = useState(false);
 
   function closeMenu() {
@@ -35,8 +37,9 @@ export function Navbar() {
         <div className="nav-actions">
           {currentUser ? (
             <>
-              <Link to="/cart" className="nav-bag" onClick={closeMenu} aria-label="Open your basket">
+              <Link to="/cart" className="nav-bag" onClick={closeMenu} aria-label={`Open your basket, ${itemCount} ${itemCount === 1 ? "item" : "items"}`}>
                 <span aria-hidden="true">Bag</span>
+                {itemCount > 0 && <span className="nav-bag-count" aria-hidden="true">{itemCount}</span>}
               </Link>
               <details className="account-menu">
                 <summary aria-label="Account menu">

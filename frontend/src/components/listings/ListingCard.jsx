@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { formatCurrency } from "../../utils/formatters.js";
 import { RatingStars } from "../common/RatingStars.jsx";
+import { StockStatus } from "./StockStatus.jsx";
 
 export function ListingCard({ listing }) {
   const initial = (listing.title || "?").trim().charAt(0).toUpperCase();
@@ -23,6 +24,7 @@ export function ListingCard({ listing }) {
             <span className="price">{formatCurrency(listing.priceInCents)}</span>
             <RatingStars rating={listing.averageRating} />
           </div>
+          <StockStatus listing={listing} />
         </div>
       </Link>
     </article>

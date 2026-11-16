@@ -3,7 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import { getListingById } from "../../api/listingsApi.js";
 import { getReviewsForListing, createReview } from "../../api/reviewsApi.js";
 import { getCommentsForListing, createComment } from "../../api/commentsApi.js";
-import { addToCart } from "../../api/cartApi.js";
+import { useCart } from "../../hooks/useCart.js";
 import { addFavorite } from "../../api/favoritesApi.js";
 import { LoadingSpinner } from "../../components/common/LoadingSpinner.jsx";
 import { ErrorMessage } from "../../components/common/ErrorMessage.jsx";
@@ -11,6 +11,7 @@ import { RatingStars } from "../../components/common/RatingStars.jsx";
 import { formatCurrency, formatDateTime } from "../../utils/formatters.js";
 import { LISTING_TYPE } from "../../utils/constants.js";
 import { useAuth } from "../../hooks/useAuth.js";
+import { StockStatus } from "../../components/listings/StockStatus.jsx";
 
 const FEEDBACK_PREVIEW = 3;
 
@@ -21,6 +22,7 @@ function authorInitial(name) {
 export function ListingDetailPage() {
   const { id } = useParams();
   const { currentUser } = useAuth();
+  const { getQuantity, addItem, setQuantity } = useCart();
   const [listing, setListing] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [comments, setComments] = useState([]);
@@ -29,6 +31,7 @@ export function ListingDetailPage() {
   const [showAllComments, setShowAllComments] = useState(false);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState(null);
+  const [cartMessage, setCartMessage] = useState(null);
 
   useEffect(() => {
     setStatus("loading");
@@ -41,6 +44,7 @@ export function ListingDetailPage() {
         setComments(commentsData);
         setPhotoIndex(0);
         setStatus("success");
+        console.log(listingData);
       })
       .catch((err) => {
         setError(err);
@@ -48,12 +52,28 @@ export function ListingDetailPage() {
       });
   }, [id]);
 
+  // Add one more (works for the first add and for the "+" button).
   async function handleAddToCart() {
-    await addToCart(id, 1);
+    setCartMessage(null);
+    try {
+      await addItem(Number(id));
+    } catch (err) {
+      setCartMessage(err.message);
+    }
+  }
+
+  // Used by the "-" button. Going below 1 removes the item from the cart.
+  async function handleSetQuantity(quantity) {
+    setCartMessage(null);
+    try {
+      await setQuantity(Number(id), quantity);
+    } catch (err) {
+      setCartMessage(err.message);
+    }
   }
 
   async function handleFavorite() {
-    await addFavorite(id);
+    await addFavorite(Number(id));
   }
 
   async function handleReviewSubmit(e) {
@@ -158,6 +178,7 @@ export function ListingDetailPage() {
             </Link>
           )}
           <p className="detail-price">{formatCurrency(listing.priceInCents)}</p>
+          <StockStatus listing={listing} />
           <p>{listing.description}</p>
 
           <div className="row">
@@ -168,12 +189,51 @@ export function ListingDetailPage() {
             )}
             {currentUser && listing.type === LISTING_TYPE.PRODUCT && (
               <>
-                <button className="btn" type="button" onClick={handleAddToCart}>
-                  Add to cart
-                </button>
+                {getQuantity(Number(id)) > 0 ? (
+                  <div
+                    className="qty-stepper"
+                    role="group"
+                    aria-label="Quantity in your cart"
+                  >
+                    <button
+                      className="btn secondary"
+                      type="button"
+                      aria-label="Remove one from cart"
+                      onClick={() => handleSetQuantity(getQuantity(Number(id)) - 1)}
+                    >
+                      &minus;
+                    </button>
+                    <span className="qty-stepper-value" aria-live="polite">
+                      {getQuantity(Number(id))} in cart
+                    </span>
+                    <button
+                      className="btn secondary"
+                      type="button"
+                      aria-label="Add one more to cart"
+                      disabled={
+                        getQuantity(Number(id)) >= Math.min(99, listing.stock ?? 0)
+                      }
+                      onClick={handleAddToCart}
+                    >
+                      +
+                    </button>
+                    {getQuantity(Number(id)) >= Math.min(99, listing.stock ?? 0) && (
+                      <span role="status">
+                        {(listing.stock ?? 0) < 99
+                          ? `There are only ${listing.stock ?? 0} in stock. You cannot add more.`
+                          : "There is a limit of 99 per product in this order. You cannot add more."}
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <button className="btn" type="button" onClick={handleAddToCart}>
+                    Add to cart
+                  </button>
+                )}
                 <button className="btn secondary" type="button" onClick={handleFavorite}>
                   Save to favorites
                 </button>
+                {cartMessage && <p role="status">{cartMessage}</p>}
               </>
             )}
             {currentUser && listing.type === LISTING_TYPE.SERVICE && (

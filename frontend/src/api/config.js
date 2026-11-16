@@ -32,7 +32,7 @@ export function clearToken() {
 
 // A single wrapper around fetch so API calls share cookie handling, body
 // encoding, response parsing, and error reporting.
-export async function request(path, { method = "GET", body, isFormData = false } = {}) {
+export async function request(path, { method = "GET", body, isFormData = false, headers: extraHeaders = {} } = {}) {
   if (USE_PLACEHOLDER_API) {
     const { handlePlaceholderRequest } = await import("./placeholderApi.js");
     return handlePlaceholderRequest(path, {
@@ -43,15 +43,31 @@ export async function request(path, { method = "GET", body, isFormData = false }
     });
   }
 
-  const headers = {};
+  const headers = { ...extraHeaders };
   if (!isFormData && body !== undefined) headers["Content-Type"] = "application/json";
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method,
-    headers,
-    credentials: "include",
-    body: isFormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers,
+      credentials: "include",
+      signal: controller.signal,
+      body: isFormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error(
+        "The server took too long to respond. Check that the backend is running on port 5000.",
+      );
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   const contentType = response.headers.get("content-type") || "";
   const data = contentType.includes("application/json")
@@ -67,7 +83,10 @@ export async function request(path, { method = "GET", body, isFormData = false }
       .join("; ");
     const message =
       details || data?.message || `Request failed with status ${response.status}`;
-    throw new Error(message);
+    const error = new Error(message);
+    error.status = response.status;
+    error.code = data?.code;
+    throw error;
   }
   return data;
 }

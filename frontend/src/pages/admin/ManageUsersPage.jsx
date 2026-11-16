@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { getAllUsers, banUser, changeUserRole } from "../../api/adminApi.js";
+import { getAllUsers, setUserBan, changeUserRole } from "../../api/adminApi.js";
 import { Sidebar } from "../../components/layout/Sidebar.jsx";
 import { Pagination } from "../../components/common/Pagination.jsx";
 import { LoadingSpinner } from "../../components/common/LoadingSpinner.jsx";
@@ -17,7 +17,9 @@ export function ManageUsersPage() {
   const [users, setUsers] = useState([]);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState(null);
-  const { page, pageSize, totalPages, setTotalPages, nextPage, prevPage } = usePagination();
+  const [errorMsg, setErrorMsg] = useState(null);
+  const { page, pageSize, totalPages, setTotalPages, nextPage, prevPage } =
+    usePagination();
 
   useEffect(() => {
     load();
@@ -37,13 +39,25 @@ export function ManageUsersPage() {
       });
   }
 
-  async function handleBan(userId) {
-    await banUser(userId);
+  async function handleBan(userId, isBanned) {
+    setErrorMsg(null);
+    try {
+      await setUserBan(userId, isBanned);
+    } catch (error) {
+      setErrorMsg(error.message);
+    }
+
     load();
   }
 
   async function handleRoleChange(userId, role) {
-    await changeUserRole(userId, role);
+    try {
+      setErrorMsg(null);
+      await changeUserRole(userId, role);
+    } catch (error) {
+      setErrorMsg(error.message);
+    }
+
     load();
   }
 
@@ -55,33 +69,51 @@ export function ManageUsersPage() {
         <h1>Manage users</h1>
         {status === "loading" && <LoadingSpinner />}
         {status === "error" && <ErrorMessage error={error} />}
+        {errorMsg && (
+          <div style={{ marginBottom: "1rem" }}>
+            <ErrorMessage error={errorMsg} />
+          </div>
+        )}
         {status === "success" && (
           <>
             <div className="stack">
-            {users.map((user) => (
-              <div key={user.id} className="card item-row">
-                <span><strong>{user.name}</strong> <span className="muted">{user.email}</span></span>
-                <div className="select-wrap role-select">
-                  <select
-                    aria-label={`Change role for ${user.name}`}
-                    value={user.role}
-                    onChange={(e) => handleRoleChange(user.id, e.target.value)}
+              {users.map((user) => (
+                <div key={user.id} className="card item-row">
+                  <span>
+                    <strong>{user.name}</strong>{" "}
+                    <span className="muted">{user.email}</span>
+                  </span>
+                  <div className="select-wrap role-select">
+                    <select
+                      aria-label={`Change role for ${user.name}`}
+                      value={user.role}
+                      onChange={(e) => handleRoleChange(user.id, e.target.value)}
+                    >
+                      {Object.values(ROLES).map((role) => (
+                        <option key={role} value={role}>
+                          {role}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <span className={`badge ${user.isBanned ? "cancelled" : "completed"}`}>
+                    {user.isBanned ? "Banned" : "Active"}
+                  </span>
+                  <button
+                    className={`btn ${user.isBanned ? "secondary" : "danger"}`}
+                    onClick={() => handleBan(user.id, !user.isBanned)}
                   >
-                    {Object.values(ROLES).map((role) => (
-                      <option key={role} value={role}>
-                        {role}
-                      </option>
-                    ))}
-                  </select>
+                    {user.isBanned ? "Unban" : "Ban"}
+                  </button>
                 </div>
-                <span className={`badge ${user.isBanned ? "cancelled" : "completed"}`}>{user.isBanned ? "Banned" : "Active"}</span>
-                {!user.isBanned && (
-                  <button className="btn danger" onClick={() => handleBan(user.id)}>Ban</button>
-                )}
-              </div>
-            ))}
+              ))}
             </div>
-            <Pagination page={page} totalPages={totalPages} onPrev={prevPage} onNext={nextPage} />
+            <Pagination
+              page={page}
+              totalPages={totalPages}
+              onPrev={prevPage}
+              onNext={nextPage}
+            />
           </>
         )}
       </div>

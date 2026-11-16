@@ -47,7 +47,8 @@ export async function getCurrentUser(req, res) {
         id,
         name,
         role,
-        email
+        email,
+        is_banned AS "isBanned"
       FROM
         users
       WHERE
@@ -59,6 +60,13 @@ export async function getCurrentUser(req, res) {
   const user = result.rows[0];
   if (!user) {
     return res.status(401).json({ message: "You are not logged in." });
+  }
+
+  if (user.isBanned) {
+    return req.session.destroy(() => {
+      res.clearCookie("connect.sid");
+      return res.status(401).json({ message: "This account has been banned." });
+    });
   }
 
   return res.json({
@@ -79,7 +87,8 @@ export async function login(req, res) {
         name,
         role,
         email,
-        password_hash
+        password_hash,
+        is_banned AS "isBanned"
       FROM
         users
       WHERE
@@ -98,6 +107,12 @@ export async function login(req, res) {
 
   if (!passwordMatches) {
     return res.status(401).json({ message: "Email or password is incorrect" });
+  }
+
+  // Checked only AFTER the password is verified, so strangers cannot use the
+  // login form to discover which emails belong to banned accounts.
+  if (user.isBanned) {
+    return res.status(403).json({ message: "This account has been banned." });
   }
 
   req.session.regenerate((error) => {
