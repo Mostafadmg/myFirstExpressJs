@@ -119,7 +119,8 @@ CREATE TABLE orders (
     CHECK (status IN ('pending', 'paid', 'shipped', 'completed', 'cancelled')),
   total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
   shipping_address TEXT NOT NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+   resevation_expires_at TIMESTAMPTZ
 );
 
 CREATE TABLE order_items (

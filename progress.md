@@ -1,8 +1,19 @@
 # Marketspace project progress
 
-Last updated: 2026-11-16 (checkout frontend and catalogue prepared; checkout backend remains learner-written)
+Last updated: 2026-11-17 (learner paused during expired-reservation stock restoration)
 
 ## Current learning checkpoint
+
+### Resume here — 2026-11-17 pause
+
+- Learner explicitly stopped after discussing `for...of` versus `.forEach()`/`.map()` for awaited transaction queries. Preserve their work; do not finish the service for them.
+- Immediate next coding step: in `backend/services/releaseExpiredReservations.js`, inside the outer `for (const order of expiredOrders)` loop, add `for (const item of itemsToAddBack)` and await `client.query` to restore stock with `UPDATE listings SET stock = stock + $1 WHERE id = $2`, parameters `[item.quantity, item.listing_id]`. Then teach cancellation of that order within the same transaction, so a later cleanup cannot restore it twice. Service currently only selects orders/items; no restoration, cancellation or scheduling yet.
+- Concepts covered: dedicated pooled client, BEGIN/COMMIT/ROLLBACK, catch versus finally/release, early-return rollback, SQL joins and result.rows arrays, pending order plus purchase snapshots, row locks versus stock reservations, `FOR UPDATE OF listings`, `SKIP LOCKED`, reservation deadlines, nested loops, awaiting queries. A committed reservation is undone via a new compensating transaction, not rollback of the completed checkout.
+- Checkout draft is mounted at `POST /api/orders/checkout` behind requireAuth and completed Zod body validation. It includes transaction, ordered listing locks, order/item inserts, stock decrement and a 15-minute deadline, returning a temporary pending-order response. This is unfinished and NOT payment-ready: no provider URL/integration, persisted idempotency, safe expiry/payment coordination, lifecycle tests or cart reconciliation.
+- Known on-disk mistakes to review with learner FIRST on return: schema column is misspelled `resevation_expires_at` (controller/service use `reservation_expires_at`); checkout item INSERT still has trailing commas after `unit_price_cents` and `$5`; cleanup SELECT still spells `quanity` and has a comma after `FROM order_items`. These were preserved as a learning checkpoint, not silently fixed. No destructive schema/seed commands run for this save.
+- Before enabling cleanup with payments: ensure provider cannot still accept payment, coordinate order locking with webhook state transitions and restore each reservation exactly once. Review cross-order listing lock ordering/deadlock handling and protect against duplicate checkout requests. Never hold database transaction open during customer payment/provider calls.
+
+### Earlier checkpoint notes (historical; superseded by resume point above)
 
 - **Resume here (2026-11-16):** learner wrote `backend/controllers/orderController.js` checkout draft: reads buyer's database basket joined to listings, rejects empty basket/insufficient stock, calculates subtotal from database prices, validates delivery method with `Object.hasOwn`, and calculates server-owned delivery fees/total. JOIN column typo is fixed. This draft is not a completed endpoint: no successful response, order persistence, transaction/locking, idempotency or provider call yet. Do not mount it as a working checkout until completed.
 - **Immediate next lesson:** `backend/middleware/checkoutValidation.js` exists with only the Zod import. Teach shipping-address/body schema and validation middleware one meaningful step at a time, then connect it behind `requireAuth` on the future checkout route. Follow with pending-order schema/snapshots, transaction and stock concurrency/reservations, persisted idempotency, provider session creation, signed webhook verification and idempotent paid transitions. Learner writes this backend code.

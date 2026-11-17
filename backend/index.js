@@ -15,6 +15,7 @@ import commentsRouter from "./routes/comments.js";
 import reviewsRouter from "./routes/reviews.js";
 import favoritesRouter from "./routes/favorites.js";
 import cartRouter from "./routes/cart.js";
+import checkoutRouter from "./routes/order.js";
 export const app = express();
 
 // START OF MIDDLEWARE
@@ -48,6 +49,7 @@ app.use("/api/comments", commentsRouter);
 app.use("/api/reviews", reviewsRouter);
 app.use("/api/favorites", favoritesRouter);
 app.use("/api/cart", cartRouter);
+app.use("/api/orders", checkoutRouter);
 
 app.use(notFound);
 app.use(errorHandler);
