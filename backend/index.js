@@ -6,7 +6,7 @@ import categoryRouter from "./routes/categories.js";
 import usersRouter from "./routes/users.js";
 import searchRouter from "./routes/search.js";
 import { pool } from "./db.js";
-import { FRONTEND_ORIGIN, PORT } from "./config.js";
+import { FRONTEND_ORIGINS, PORT } from "./config.js";
 import { errorHandler, notFound } from "./middleware/errorHandlers.js";
 import authRouter from "./routes/auth.js";
 import { sessionMiddleware } from "./session.js";
@@ -16,13 +16,17 @@ import reviewsRouter from "./routes/reviews.js";
 import favoritesRouter from "./routes/favorites.js";
 import cartRouter from "./routes/cart.js";
 import checkoutRouter from "./routes/order.js";
+import { stripe } from "./stripe.js";
+import webhooksRouter from "./routes/webhooks.js";
 export const app = express();
 
 // START OF MIDDLEWARE
 
+app.use("/api/webhooks", webhooksRouter);
+
 app.use(
   cors({
-    origin: FRONTEND_ORIGIN,
+    origin: FRONTEND_ORIGINS,
     credentials: true,
   }),
 );

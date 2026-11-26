@@ -14,7 +14,7 @@ import {
 } from "../../utils/checkout.js";
 import "./checkout.css";
 
-const STAGES = ["Delivery", "Review", "Payment"];
+const STAGES = ["Delivery", "Review"];
 const blankAddress = (email = "") => ({
   fullName: "",
   email,
@@ -52,7 +52,7 @@ function AddressField({
 
 export function CheckoutPage() {
   const { currentUser } = useAuth();
-  const [mode, setMode] = useState("preview");
+  const [mode, setMode] = useState("live");
   const [stage, setStage] = useState(0);
   const [basket, setBasket] = useState(null);
   const [basketError, setBasketError] = useState("");
@@ -170,13 +170,20 @@ export function CheckoutPage() {
   function finish(result) {
     if (mode === "live") {
       const url = new URL(result.checkoutUrl);
-      if (
-        url.protocol !== "http:" ||
-        !["localhost", "127.0.0.1"].includes(url.hostname) ||
-        url.port !== "4243" ||
-        !url.pathname.startsWith("/checkout/") ||
-        url.username || url.password
-      ) throw new Error("The backend must return a local mock-provider checkoutUrl.");
+      const isStripe =
+        url.protocol === "https:" &&
+        url.hostname === "checkout.stripe.com" &&
+        !url.username &&
+        !url.password;
+      const isLocalMock =
+        url.protocol === "http:" &&
+        ["localhost", "127.0.0.1"].includes(url.hostname) &&
+        url.port === "4243" &&
+        url.pathname.startsWith("/checkout/") &&
+        !url.username &&
+        !url.password;
+      if (!isStripe && !isLocalMock)
+        throw new Error("The backend returned an unexpected checkoutUrl.");
       setProviderUrl(url.href);
       setStage(2);
       window.location.assign(url.href);
@@ -340,39 +347,15 @@ export function CheckoutPage() {
   return (
     <div className="page checkout-page">
       <Link className="back-link" to="/cart">
-        image.png ← Back to basket
+        ← Back to basket
       </Link>
       <div className="checkout-heading">
         <div>
           <p className="eyebrow">A few thoughtful details</p>
           <h1>Make it yours.</h1>
-          <p className="muted">Delivery, review, then continue to payment.</p>
+          <p className="muted">Delivery, then review and pay securely on Stripe.</p>
         </div>
         <span className="checkout-test-tag">TEST PAYMENTS ONLY</span>
-      </div>
-      <div className="checkout-mode">
-        <div>
-          <strong>
-            {mode === "preview" ? "Preview simulation" : "Your backend connection"}
-          </strong>
-          <p>
-            {mode === "preview"
-              ? "Explore the complete journey. No database orders, stock changes or charges."
-              : "Sends real API requests to your Express app. Payments remain simulated."}
-          </p>
-        </div>
-        <div>
-          <label htmlFor="checkout-mode">Checkout mode</label>
-          <select
-            id="checkout-mode"
-            value={mode}
-            disabled={busy || !!challenge}
-            onChange={(e) => changeMode(e.target.value)}
-          >
-            <option value="preview">Preview simulation</option>
-            <option value="live">Connect my backend</option>
-          </select>
-        </div>
       </div>
       <ol className="checkout-steps" aria-label="Checkout progress">
         {STAGES.map((name, index) => (
@@ -423,7 +406,7 @@ export function CheckoutPage() {
           <section className="checkout-main">
             <form
               onSubmit={
-                stage === 2 || (stage === 1 && mode === "live")
+                stage === 1
                   ? placeOrder
                   : (event) => {
                       event.preventDefault();
@@ -533,7 +516,7 @@ export function CheckoutPage() {
                     </fieldset>
                   </div>
                 )}
-                {stage === 2 && mode === "preview" && (
+                {false && (
                   <div className="card">
                     <p className="eyebrow">03 / Payment</p>
                     <h2>A safe place to practise.</h2>
@@ -567,7 +550,7 @@ export function CheckoutPage() {
                     </p>
                   </div>
                 )}
-                {stage === 2 && mode === "live" && (
+                {false && (
                   <div className="card">
                     <p className="eyebrow">03 / Payment</p>
                     <h2>Continue on the mock payment page.</h2>
@@ -618,10 +601,8 @@ export function CheckoutPage() {
                     </div>
                     <div className="checkout-review-section">
                       <div>
-                        <h3>Payment comes next</h3>
-                        <p>{mode === "preview"
-                          ? "Choose a simulated payment outcome after reviewing your order."
-                          : "Continue to ask your backend to create a pending order and open the mock provider. Payment is confirmed by a verified webhook, not this page."}</p>
+                        <h3>Secure payment on Stripe</h3>
+                        <p>You will be taken to Stripe to pay. Your items are held for you while you pay.</p>
                       </div>
                     </div>
                     <label className="checkout-consent">
@@ -656,12 +637,10 @@ export function CheckoutPage() {
                     }
                   >
                     {busy
-                      ? "Processing…"
-                      : stage < 2
-                        ? `Continue to ${STAGES[stage + 1].toLowerCase()}`
-                        : error && attemptKey
-                          ? "Retry payment"
-                          : `Pay in simulation · ${formatCurrency(totals.totalInCents)}`}
+                      ? "Redirecting to Stripe…"
+                      : stage === 0
+                        ? "Continue to review"
+                        : `Pay with Stripe · ${formatCurrency(totals.totalInCents)}`}
                   </button>
                 </div>}
               </fieldset>

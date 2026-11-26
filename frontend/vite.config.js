@@ -20,4 +20,19 @@ export default defineConfig({
     }),
     react(),
   ],
+  server: {
+    port: 5175,
+    // Same-origin /api in the browser → Vite forwards to Express.
+    // Avoids Chrome CORS "Failed to fetch" between :5175 and :5000.
+    proxy: {
+      "/api": {
+        target: "http://localhost:5000",
+        changeOrigin: true,
+      },
+      "/photos": {
+        target: "http://localhost:5000",
+        changeOrigin: true,
+      },
+    },
+  },
 });

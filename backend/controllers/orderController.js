@@ -1,4 +1,7 @@
 import { pool } from "../db.js";
+import { createCheckoutSession } from "../services/createCheckoutSessions.js";
+
+import { releaseExpiredReservations } from "../services/releaseExpiredReservations.js";
 
 const deliveryFees = {
   standard: 0,
@@ -8,9 +11,29 @@ const deliveryFees = {
 
 export async function checkout(req, res) {
   const { shippingAddress, deliveryMethod } = req.body;
-  const userId = req.session.userId;
+
+  const userId = req.currentUser.id;
+  const emailResults = await pool.query(
+    `--sql
+      SELECT
+        email
+      FROM
+        users
+      WHERE
+        id = $1
+    `,
+    [userId],
+  );
+
+  const email = emailResults.rows[0].email;
+  // everytime there is a request for transaction first cancel all orders that are expired and update stock!
+  await releaseExpiredReservations();
 
   const client = await pool.connect();
+
+  let orderId;
+  let orderItems;
+  let shippingInCents;
 
   try {
     // Start a transaction on our borrowed database connection.
@@ -43,7 +66,7 @@ export async function checkout(req, res) {
     );
 
     //list of all the orderItems in the basket for that userId
-    const orderItems = result.rows;
+    orderItems = result.rows;
 
     // if bsaket is empty send a res back saying so
     if (orderItems.length === 0) {
@@ -66,14 +89,8 @@ export async function checkout(req, res) {
       return total + item.price * item.quantity;
     }, 0);
 
-    //if delievy method does not exist, tell the customer
-    if (!Object.hasOwn(deliveryFees, deliveryMethod)) {
-      await client.query("ROLLBACK");
-      return res.status(400).json({ message: "Invalid delivery method" });
-    }
-
     // then add the delivery cost to the total
-    const shippingInCents = deliveryFees[deliveryMethod];
+    shippingInCents = deliveryFees[deliveryMethod];
     const totalInCents = subTotalInCents + shippingInCents;
 
     // here we create an order where we add user_id, give it status pending, and total amount, and the address and when this order expires for payment.
@@ -93,7 +110,7 @@ export async function checkout(req, res) {
             'pending',
             $2,
             $3,
-            NOW() + INTERVAL '15 minutes'
+            NOW() + INTERVAL '35 minutes'
           )
         RETURNING
           id
@@ -102,7 +119,7 @@ export async function checkout(req, res) {
     );
 
     // then we get back the orderId and total
-    const orderId = orderResult.rows[0].id;
+    orderId = orderResult.rows[0].id;
 
     // here after creating the order, we need to add this to order_item, so all cart_items need to be send to order item.  so we loop through all cart items, and insert into the order_item table and add the orderId we got from creating the order.
     for (const item of orderItems) {
@@ -114,10 +131,10 @@ export async function checkout(req, res) {
               listing_id,
               title,
               quantity,
-              unit_price_cents,
+              unit_price_cents
             )
           VALUES
-            ($1, $2, $3, $4, $5,)
+            ($1, $2, $3, $4, $5)
         `,
         [orderId, item.listingId, item.title, item.quantity, item.price],
       );
@@ -136,17 +153,45 @@ export async function checkout(req, res) {
       );
     }
 
-    await client.query("COMMIT");
+    // The order now holds a frozen copy of the basket, so empty the basket.
+    // Same transaction: if anything above failed, ROLLBACK keeps the basket.
+    await client.query(
+      `--sql
+        DELETE FROM cart_items
+        WHERE
+          user_id = $1
+      `,
+      [userId],
+    );
 
-    return res.status(201).json({
-      orderId,
-      status: "pending",
-      totalInCents,
-    });
+    await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;
   } finally {
     client.release();
   }
+
+  const session = await createCheckoutSession({
+    orderId,
+    orderItems,
+    shippingInCents,
+    email,
+  });
+
+  await pool.query(
+    `--sql
+      UPDATE orders
+      SET
+        stripe_checkout_session_id = $1
+      WHERE
+        id = $2
+    `,
+    [session.id, orderId],
+  );
+
+  return res.status(201).json({
+    orderId,
+    checkoutUrl: session.url,
+  });
 }

@@ -1,6 +1,8 @@
 // One place that knows where the Express server lives. Change this when
 // your backend runs on a different port, or point it at a deployed URL.
-export const API_BASE_URL = "http://localhost:5000/api";
+// Dev: same-origin "/api" (Vite proxies to Express on :5000).
+// Avoids cross-origin fetch/CORS issues in Chrome.
+export const API_BASE_URL = "/api";
 
 // The React app can run before any Express server exists. While this is
 // true, request() answers from src/api/placeholderApi.js (photos, carts,

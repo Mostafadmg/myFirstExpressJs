@@ -27,9 +27,9 @@ export async function releaseExpiredReservations() {
         `--sql
           SELECT
             listing_id,
-            quanity
+            quantity
           FROM
-            order_items,
+            order_items
           WHERE
             order_id = $1
           ORDER BY
@@ -39,6 +39,30 @@ export async function releaseExpiredReservations() {
       );
 
       const itemsToAddBack = expiredOrderItems.rows;
+
+      for (const items of itemsToAddBack) {
+        await client.query(
+          `--sql
+            UPDATE listings
+            SET
+              stock = stock + $1
+            WHERE
+              id = $2
+          `,
+          [items.quantity, items.listing_id],
+        );
+      }
+
+      await client.query(
+        `--sql
+          UPDATE orders
+          SET
+            status = 'cancelled'
+          WHERE
+            id = $1
+        `,
+        [order.id],
+      );
     }
 
     await client.query("COMMIT");

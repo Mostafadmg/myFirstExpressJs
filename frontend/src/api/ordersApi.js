@@ -34,6 +34,13 @@ export async function getOrderById(orderId) {
   return request(`/orders/${orderId}`);
 }
 
+// Expects: POST /api/orders/:orderId/pay
+// Returns { checkoutUrl } while the Stripe session is open;
+// 409 if the order is not pending or payment is already complete; 410 if the session expired.
+export async function payForOrder(orderId) {
+  return request(`/orders/${orderId}/pay`, { method: "POST" });
+}
+
 // Expects: POST /api/orders/:id/cancel
 export async function cancelOrder(orderId) {
   return request(`/orders/${orderId}/cancel`, { method: "POST" });
