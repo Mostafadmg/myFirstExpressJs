@@ -14,7 +14,17 @@ export const ORDER_STATUS = {
   SHIPPED: "shipped",
   COMPLETED: "completed",
   CANCELLED: "cancelled",
+  REFUNDED: "refunded",
 };
+
+// A paid order can be cancelled (and refunded) for this many days after it was placed.
+export const REFUND_WINDOW_DAYS = 7;
+
+export function canRefund(order) {
+  if (order.status !== ORDER_STATUS.PAID) return false;
+  const ageMs = Date.now() - new Date(order.createdAt).getTime();
+  return ageMs < REFUND_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+}
 
 export const BOOKING_STATUS = {
   PENDING: "pending",

@@ -1,14 +1,32 @@
 # Marketspace project progress
 
-Last updated: 2026-11-26 (webhook paid + expired, order list/detail, pay link, basket cleared at checkout)
+Last updated: 2026-12-02 (cancel + refund within 7 days, Stripe failure after COMMIT, charge.refunded safety net; payments block complete)
 
 ## Current learning checkpoint
 
-### Resume here - 2026-11-26: order flow mostly working; fix the Stripe CLI account first
+### Resume here - 2026-12-02: payments done; next = admin revenue stats, then order/payment tests
+
+- **Payments are complete for this project.** Verified end to end on 2026-12-02: real test payment -> webhook -> Paid (order 37); Cancel & refund -> Stripe refund succeeded, order `refunded`, stock back; simulated "DB failed after refund" -> `charge.refunded` webhook repaired it; duplicate webhook -> no change.
+- **Stripe CLI (fixed):** run the listener with the backend's own key so the account always matches (no browser login needed):
+  `stripe listen --api-key <STRIPE_SECRET_KEY from backend/.env> --events checkout.session.completed,checkout.session.expired,charge.refunded --forward-to localhost:5000/api/webhooks/stripe`
+  Its signing secret is already in `STRIPE_WEBHOOK_SECRET`. Test checkouts in Chrome/Edge: the Claude app's built-in browser cannot load localhost after Stripe redirects.
+- **Running locally:** `npm run dev` fails for the frontend because of the `&` in the folder name (`Learning & Practice`); run `node node_modules/vite/bin/vite.js` in `frontend/` instead, or rename the folder.
+- **Built 2026-12-02:**
+  - DB: `'refunded'` added to the `orders.status` CHECK (live DB via `BEGIN; DROP CONSTRAINT orders_status_check; ADD CONSTRAINT ...; COMMIT;` and in `schema.sql`).
+  - `POST /api/orders/:orderId/cancel` -> `cancelOrder` in `controllers/getOrders.js` (learner-written, step by step): ownership 404; `pending` -> read the session, `complete` -> 409, `open` -> `expireCheckoutSession`, then `cancelPendingOrder`; `paid` and < 7 days (from `created_at`) -> `refundOrder`; `paid` older -> 409 "within 7 days"; anything else -> 409 "already <status>".
+  - `services/expireCheckoutSession.js` (learner), `services/refundOrder.js` (learner: session -> `payment_intent` -> `stripe.refunds.create` with idempotency key `refund-order-<id>`), `services/markOrderRefunded.js` (database half split out by Claude: lock if still `paid`, stock back, `refunded`, one transaction; no-op otherwise).
+  - Webhook `charge.refunded` (Claude): finds the checkout session by `payment_intent` to get `metadata.orderId`, calls `markOrderRefunded` when fully refunded.
+  - Checkout (Claude, at request): basket now emptied AFTER the Stripe session is created and saved; if Stripe fails, `cancelPendingOrder` undoes the reservation and the reply is 502 "Payment is unavailable… basket unchanged".
+  - Frontend (Claude): "Cancel & refund" with confirm step on paid orders < 7 days (`canRefund` in `utils/constants.js`), `refunded` badge, both cancel buttons call `/cancel` and show server errors.
+- **Taught 2026-12-02:** CHECK constraints and their auto names; why drop + re-add in one transaction (no gap, all-or-nothing, Postgres DDL is transactional); `NOT VALID` + `VALIDATE` for big tables; Checkout Session vs PaymentIntent; refunds and idempotency keys; SQL single vs double quotes; why the age check lives in JS not the ownership query (404 vs 409); every controller path must send exactly one response; never trust the client.
+- **Slips this session:** `ordres`, `paytment_intent`, `lisintg_id`, `"pending"` in double quotes (and wrong status), `session.paymentIntentId` (camelCase vs Stripe snake_case), `const session = order.sessionId` (an id string, not the session), missing `await`, `order.id` not selected, `ROLLBACK` in `finally` instead of `release()`, empty `catch`, 400 instead of 404, fake "cancelled" reply before the refund existed.
+- **Next:** wire `totalOrders`/`revenueCents` into `/api/admin/stats` (paid only, exclude refunded); tests for checkout, webhook (signed payloads), order list/detail/pay/cancel/refund, ownership 404s; small tidy (remove `console.log(session)` in `createCheckoutSessions.js`, rename `getOrders.js` -> `ordersController.js`, move `validateWith`). Then security hardening.
 
 - **Decision (2026-11-26, learner):** finish Marketspace fully (remaining ~37%, mostly new skills: security, testing, migrations/advanced SQL, architecture, caching, queues, Docker/deploy/CI, observability), THEN restart the pharmacy app from scratch as deliberate repetition (TypeScript, learner writes the code, tests/security/Docker/deploy from day one, AI features, fictional data only). Bookings may be kept short since they mostly repeat locking.
 
-- **FIRST THING NEXT SESSION:** the Stripe CLI is logged into the wrong account: the CLI is on the *sandbox* account, the backend key belongs to the *main (non-sandbox) test* account. So `stripe listen` never sees real payment events, and paid orders stay `pending`. Fix: Ctrl+C the listen window, `stripe login`, remove the sandbox on the authorise page, add the main account, Authorise; rerun `stripe listen --events checkout.session.completed,checkout.session.expired --forward-to localhost:5000/api/webhooks/stripe` (this CLI version requires `--events`); put the NEW `whsec_...` in `backend/.env`; restart the backend; pay a test order and confirm `<-- [200]` and the order flips to Paid on its own. Orders 35 and 36 were set to paid by replaying their real Stripe events into the local webhook (signed with the local secret).
+### Previous checkpoint - 2026-11-26 (historical)
+
+- (Resolved 2026-12-02) The Stripe CLI was logged into the sandbox account while the backend key belongs to the main test account; fixed by running `stripe listen --api-key`.
 - **Built 2026-11-26 (learner-written with review unless noted):**
   - Webhook moved to `routes/webhooks.js` + `controllers/webhookController.js`, mounted before `cors`/`express.json()`. Claude rewrote the controller at the learner's request: signature failure -> 400, handling failure -> 500 (Stripe retries); `checkout.session.completed` -> `markOrderPaid` (only `WHERE status = 'pending'`, so duplicates are harmless); `checkout.session.expired` -> `cancelPendingOrder`.
   - `services/markOrderPaid.js`, `services/clearCart.js` (learner). `services/cancelPendingOrder.js` (Claude, at request): one order, `FOR UPDATE` without `SKIP LOCKED`, returns false if not pending, restores stock in `listing_id` order, sets `cancelled`, one transaction.
@@ -74,9 +92,9 @@ Last updated: 2026-11-26 (webhook paid + expired, order list/detail, pay link, b
 1. ~~Real admin APIs~~ — done.
 2. ~~Comments/reviews writes, favorites and follows, profile edits/uploads~~ — done.
 3. **IN PROGRESS - orders/payments.** Done: cart (tests), orders data model, checkout transaction with locks and reservations, Stripe Checkout, webhook (paid + expired), order list/detail, pay link, basket cleared at checkout. Left, in order:
-   1. Log the Stripe CLI into the backend's account and prove the webhook end to end (see resume block).
-   2. `POST /api/orders/:id/cancel` (the Cancel button already calls it; the route does not exist yet) using `cancelPendingOrder`, plus `stripe.checkout.sessions.expire()` so the Stripe link dies too.
-   3. Stripe failing after COMMIT in checkout: cancel the order and restore stock (and the basket); idempotency key on session creation.
+   1. ~~Stripe CLI on the backend's account, webhook proven end to end~~ — done 2026-12-02.
+   2. ~~`POST /api/orders/:orderId/cancel` (pending: expire session + cancel; paid < 7 days: refund)~~ — done 2026-12-02.
+   3. ~~Stripe failing after COMMIT in checkout (cancel + stock back, basket kept)~~ and ~~`charge.refunded` safety net~~ — done 2026-12-02. Still open: idempotency key on session creation.
    4. Scheduled cleanup job for expired reservations (instead of running it on checkout/list).
    5. Wire `totalOrders`/`revenueCents` into `/api/admin/stats` (update the social test that expects 0).
    6. Tests: checkout, webhook (signed test payloads), order list/detail/pay/cancel, ownership 404s.
@@ -88,9 +106,9 @@ Last updated: 2026-11-26 (webhook paid + expired, order list/detail, pay link, b
 
 This is a learning sequence, not a claim that earlier curriculum phases are fully mastered. Existing verification below is historical and was not rerun for this documentation update.
 
-## Overall progress estimate: about 63%
+## Overall progress estimate: about 65%
 
-Rough estimate against the roadmap. Up from 58% (2026-11-25) after the Stripe webhook (paid + expired), order list/detail, the pay-link endpoint and cancelling expired orders. Finishing the orders block (cancel endpoint, failure-after-COMMIT, admin stats, tests) should bring it to about 67%. Still ahead after that: bookings and locking, advanced SQL and indexes, CSRF and rate limiting, password reset, broader testing for auth, migrations tooling, caching, queues, Docker, deployment, and observability. It is not a test-coverage or code-completion metric.
+Rough estimate against the roadmap. Up from 63% (2026-11-26) after cancel + refund within 7 days, the Stripe-failure-after-COMMIT fix and the `charge.refunded` safety net (payments complete). Admin revenue stats and order/payment tests should bring it to about 67%. Still ahead after that: bookings and locking, advanced SQL and indexes, CSRF and rate limiting, password reset, broader testing for auth, migrations tooling, caching, queues, Docker, deployment, and observability. It is not a test-coverage or code-completion metric.
 
 ## Public marketplace foundation — complete
 

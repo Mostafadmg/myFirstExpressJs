@@ -1,6 +1,7 @@
 import { stripe } from "../stripe.js";
 import { markOrderPaid } from "../services/markOrderPaid.js";
 import { cancelPendingOrder } from "../services/cancelPendingOrder.js";
+import { markOrderRefunded } from "../services/markOrderRefunded.js";
 
 export async function handleStripeWebhook(req, res) {
   // 1. Prove the request really came from Stripe.
@@ -32,6 +33,25 @@ export async function handleStripeWebhook(req, res) {
         // Customer never paid: cancel the order and give the stock back.
         // (cancelPendingOrder does nothing if it's already paid/cancelled.)
         await cancelPendingOrder(event.data.object.metadata.orderId);
+        break;
+      }
+
+      case "charge.refunded": {
+        // Money went back to the card. Make sure the database agrees
+        // (safety net if markOrderRefunded failed after the Stripe refund).
+        // A Charge has no orderId, so find the checkout session that created
+        // this payment and read the orderId from its metadata.
+        const charge = event.data.object;
+        const sessions = await stripe.checkout.sessions.list({
+          payment_intent: charge.payment_intent,
+          limit: 1,
+        });
+        const orderId = sessions.data[0]?.metadata?.orderId;
+
+        // Only a FULL refund cancels the order; ignore payments that aren't ours.
+        if (orderId && charge.refunded) {
+          await markOrderRefunded(orderId); // does nothing if already 'refunded'
+        }
         break;
       }
     }

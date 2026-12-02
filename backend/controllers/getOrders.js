@@ -3,6 +3,8 @@ import { photoUrl } from "../config.js";
 import { getCheckoutSession } from "../services/getCheckoutSession.js";
 import { cancelPendingOrder } from "../services/cancelPendingOrder.js";
 import { releaseExpiredReservations } from "../services/releaseExpiredReservations.js";
+import { expireCheckoutSession } from "../services/expireCheckoutSession.js";
+import { refundOrder } from "../services/refundOrder.js";
 
 // shipping_address is stored as JSON text (TEXT column), so turn it back
 // into an object before sending it. Older rows may hold plain text.
@@ -150,7 +152,9 @@ export async function payForOrder(req, res) {
     // it can never be paid, so cancel it and give the stock back.
     if (!order.sessionId) {
       await cancelPendingOrder(orderId);
-      return res.status(410).json({ message: "This order could not be paid and has been cancelled." });
+      return res
+        .status(410)
+        .json({ message: "This order could not be paid and has been cancelled." });
     }
 
     const session = await getCheckoutSession(order.sessionId);
@@ -160,14 +164,86 @@ export async function payForOrder(req, res) {
     }
 
     if (session.status === "complete") {
-      return res.status(409).json({ message: "Payment received, confirming your order." });
+      return res
+        .status(409)
+        .json({ message: "Payment received, confirming your order." });
     }
 
     // Stripe says expired: don't wait for the webhook, cancel now.
     await cancelPendingOrder(orderId);
-    return res.status(410).json({ message: "This payment link expired, so the order has been cancelled." });
+    return res
+      .status(410)
+      .json({ message: "This payment link expired, so the order has been cancelled." });
   } catch (err) {
     console.error("payForOrder failed:", err.message);
     return res.status(500).json({ message: "Could not start payment." });
+  }
+}
+
+export async function cancelOrder(req, res) {
+  const userId = req.currentUser.id;
+  const orderId = Number(req.params.orderId);
+
+  if (!Number.isInteger(orderId) || orderId < 1) {
+    return res.status(404).json({ message: "Order not found" });
+  }
+
+  const sql = `--sql
+    SELECT
+      status,
+      stripe_checkout_session_id AS "sessionId",
+      created_at AS "createdAt"
+    FROM
+      orders
+    WHERE
+      id = $1
+      AND user_id = $2
+  `;
+
+  try {
+    const result = await pool.query(sql, [orderId, userId]);
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+
+    const order = result.rows[0];
+    const ageInDays = (Date.now() - new Date(order.createdAt)) / (1000 * 60 * 60 * 24);
+
+    if (order.status === "pending") {
+      if (order.sessionId) {
+        const session = await getCheckoutSession(order.sessionId);
+
+        if (session.status === "complete") {
+          return res
+            .status(409)
+            .json({ message: "Payment received, confirming your order." });
+        }
+
+        if (session.status === "open") {
+          await expireCheckoutSession(order.sessionId);
+        }
+      }
+
+      await cancelPendingOrder(orderId);
+      return res.json({ message: "Order cancelled.", status: "cancelled" });
+    }
+
+    if (order.status === "paid" && ageInDays < 7) {
+      await refundOrder(orderId, order.sessionId);
+
+      return res.json({ message: "Order cancelled and refunded.", status: "refunded" });
+    }
+
+    if (order.status === "paid") {
+      return res
+        .status(409)
+        .json({ message: "Orders can only be cancelled within 7 days." });
+    }
+
+    return res.status(409).json({ message: `This order is already ${order.status}.` });
+  } catch (err) {
+    console.error("cancelOrder failed:", err.message);
+    return res.status(500).json({ message: "Could not cancel this order." });
   }
 }

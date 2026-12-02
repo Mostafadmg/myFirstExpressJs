@@ -41,7 +41,11 @@ export async function payForOrder(orderId) {
   return request(`/orders/${orderId}/pay`, { method: "POST" });
 }
 
-// Expects: POST /api/orders/:id/cancel
+// Expects: POST /api/orders/:orderId/cancel  (one endpoint; the server decides by status)
+// - 'pending'                  -> expire the Stripe session, status 'cancelled', stock back
+// - 'paid' and < 7 days old    -> refund the Stripe payment, status 'refunded', stock back
+// - anything else              -> 409 with a message
+// 404 if the order is not the buyer's.
 export async function cancelOrder(orderId) {
   return request(`/orders/${orderId}/cancel`, { method: "POST" });
 }

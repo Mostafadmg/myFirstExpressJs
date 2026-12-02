@@ -2,6 +2,7 @@ import { pool } from "../db.js";
 import { createCheckoutSession } from "../services/createCheckoutSessions.js";
 
 import { releaseExpiredReservations } from "../services/releaseExpiredReservations.js";
+import { cancelPendingOrder } from "../services/cancelPendingOrder.js";
 
 const deliveryFees = {
   standard: 0,
@@ -153,17 +154,6 @@ export async function checkout(req, res) {
       );
     }
 
-    // The order now holds a frozen copy of the basket, so empty the basket.
-    // Same transaction: if anything above failed, ROLLBACK keeps the basket.
-    await client.query(
-      `--sql
-        DELETE FROM cart_items
-        WHERE
-          user_id = $1
-      `,
-      [userId],
-    );
-
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK");
@@ -172,12 +162,23 @@ export async function checkout(req, res) {
     client.release();
   }
 
-  const session = await createCheckoutSession({
-    orderId,
-    orderItems,
-    shippingInCents,
-    email,
-  });
+  // Ask Stripe for a payment page. The order and the stock reservation are
+  // already committed, so if Stripe fails we must undo them ourselves.
+  let session;
+  try {
+    session = await createCheckoutSession({
+      orderId,
+      orderItems,
+      shippingInCents,
+      email,
+    });
+  } catch (err) {
+    console.error("Stripe checkout session failed:", err.message);
+    await cancelPendingOrder(orderId); // stock back, order 'cancelled'
+    return res
+      .status(502)
+      .json({ message: "Payment is unavailable right now. Your basket is unchanged, please try again." });
+  }
 
   await pool.query(
     `--sql
@@ -188,6 +189,17 @@ export async function checkout(req, res) {
         id = $2
     `,
     [session.id, orderId],
+  );
+
+  // Stripe gave us a payment page, so the order is real: empty the basket.
+  // (Done only now, so a Stripe failure above leaves the basket full.)
+  await pool.query(
+    `--sql
+      DELETE FROM cart_items
+      WHERE
+        user_id = $1
+    `,
+    [userId],
   );
 
   return res.status(201).json({

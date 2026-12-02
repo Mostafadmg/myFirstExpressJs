@@ -4,7 +4,7 @@ import { getOrderById, cancelOrder, payForOrder } from "../../api/ordersApi.js";
 import { LoadingSpinner } from "../../components/common/LoadingSpinner.jsx";
 import { ErrorMessage } from "../../components/common/ErrorMessage.jsx";
 import { formatCurrency, formatDateTime } from "../../utils/formatters.js";
-import { ORDER_STATUS } from "../../utils/constants.js";
+import { ORDER_STATUS, canRefund } from "../../utils/constants.js";
 
 export function OrderDetailPage() {
   const { id } = useParams();
@@ -13,6 +13,8 @@ export function OrderDetailPage() {
   const [error, setError] = useState(null);
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState(null);
+  const [confirmingRefund, setConfirmingRefund] = useState(false);
+  const [refunding, setRefunding] = useState(false);
 
   useEffect(() => {
     load();
@@ -44,8 +46,28 @@ export function OrderDetailPage() {
     }
   }
 
+  async function handleRefund() {
+    setRefunding(true);
+    setPayError(null);
+    try {
+      await cancelOrder(id); // server refunds because the order is 'paid'
+      setConfirmingRefund(false);
+      load(); // status is now 'refunded'
+    } catch (err) {
+      setPayError(err.message);
+      load(); // the order may have changed (e.g. already refunded or too old)
+    } finally {
+      setRefunding(false);
+    }
+  }
+
   async function handleCancel() {
-    await cancelOrder(id);
+    setPayError(null);
+    try {
+      await cancelOrder(id);
+    } catch (err) {
+      setPayError(err.message);
+    }
     load();
   }
 
@@ -101,6 +123,39 @@ export function OrderDetailPage() {
           </button>
           <button className="btn danger" onClick={handleCancel}>Cancel order</button>
         </div>
+      )}
+      {canRefund(order) && !confirmingRefund && (
+        <div className="row order-actions">
+          <button className="btn danger" onClick={() => setConfirmingRefund(true)}>
+            Cancel &amp; refund
+          </button>
+          <span className="muted">You can cancel within 7 days of ordering.</span>
+        </div>
+      )}
+      {canRefund(order) && confirmingRefund && (
+        <div className="card order-actions">
+          <p>
+            Cancel this order and refund {formatCurrency(order.totalInCents)} to your card?
+            This can't be undone.
+          </p>
+          <div className="row">
+            <button className="btn danger" disabled={refunding} onClick={handleRefund}>
+              {refunding ? "Refunding…" : "Yes, cancel and refund"}
+            </button>
+            <button
+              className="btn secondary"
+              disabled={refunding}
+              onClick={() => setConfirmingRefund(false)}
+            >
+              Keep my order
+            </button>
+          </div>
+        </div>
+      )}
+      {order.status === ORDER_STATUS.REFUNDED && (
+        <p className="muted order-actions">
+          This order was cancelled and refunded. Refunds usually reach your card in 5–10 working days.
+        </p>
       )}
     </div>
   );

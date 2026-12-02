@@ -116,7 +116,7 @@ CREATE TABLE orders (
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users (id),
   status TEXT NOT NULL DEFAULT 'pending'
-    CHECK (status IN ('pending', 'paid', 'shipped', 'completed', 'cancelled')),
+    CHECK (status IN ('pending', 'paid', 'shipped', 'completed', 'cancelled', 'refunded')),
   total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
   shipping_address TEXT NOT NULL,
   stripe_checkout_session_id TEXT UNIQUE,

@@ -725,7 +725,8 @@ select option {
   color: var(--moss);
 }
 
-.badge.cancelled {
+.badge.cancelled,
+.badge.refunded {
   background: var(--danger-soft);
   color: var(--danger);
 }

@@ -4,11 +4,17 @@ import { requireAuth } from "../middleware/requireAuth.js";
 
 import { validateCheckout } from "../middleware/checkoutValidation.js";
 import { checkout } from "../controllers/orderController.js";
-import { getOrders, getOrderItems, payForOrder } from "../controllers/getOrders.js";
+import {
+  getOrders,
+  getOrderItems,
+  payForOrder,
+  cancelOrder,
+} from "../controllers/getOrders.js";
 const router = express.Router();
 
 router.post("/checkout", requireAuth, validateCheckout, checkout);
 router.get("/", requireAuth, getOrders);
 router.get("/:orderId", requireAuth, getOrderItems);
 router.post("/:orderId/pay", requireAuth, payForOrder);
+router.post("/:orderId/cancel", requireAuth, cancelOrder);
 export default router;
