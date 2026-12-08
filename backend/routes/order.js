@@ -12,7 +12,9 @@ import {
 } from "../controllers/getOrders.js";
 const router = express.Router();
 
-router.post("/checkout", requireAuth, validateCheckout, checkout);
+import { checkoutLimiter } from "../middleware/rateLimiter.js";
+
+router.post("/checkout", requireAuth, checkoutLimiter, validateCheckout, checkout);
 router.get("/", requireAuth, getOrders);
 router.get("/:orderId", requireAuth, getOrderItems);
 router.post("/:orderId/pay", requireAuth, payForOrder);

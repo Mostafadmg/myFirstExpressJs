@@ -2,6 +2,7 @@ import path from "node:path";
 import { unlink } from "node:fs/promises";
 import { pool } from "../db.js";
 import { photoUrl } from "../config.js";
+import { containsPattern } from "../utils/likePattern.js";
 
 export async function createListing(req, res) {
   const user = req.session.userId;
@@ -83,7 +84,7 @@ export async function getListings(req, res) {
   } else if (sort === "rating_desc") {
     orderBy = '"averageRating" DESC NULLS LAST';
   }
-  const filterParams = [category, q ? `%${q}%` : null, minPriceCents, maxPriceCents];
+  const filterParams = [category, q ? containsPattern(q) : null, minPriceCents, maxPriceCents];
 
   const whereSql = `--sql
     WHERE

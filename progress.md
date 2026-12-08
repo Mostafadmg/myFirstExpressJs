@@ -1,10 +1,74 @@
 # Marketspace project progress
 
-Last updated: 2026-12-02 (cancel + refund within 7 days, Stripe failure after COMMIT, charge.refunded safety net; payments block complete)
+Last updated: 2026-12-08 (rate limiting, helmet, CSRF, npm audit done; next = password reset, then switch to the pharmacy app)
 
 ## Current learning checkpoint
 
-### Resume here - 2026-12-02: payments done; next = admin revenue stats, then order/payment tests
+### Resume here - 2026-12-08 (npm audit done; next = password reset)
+
+- **DECISION (2026-12-08, learner, replaces the 2026-11-26 plan):** finish only the security section in Marketspace (password reset is the last item), then push, write a short README, and START THE PHARMACY APP. Testing depth, migrations, Docker/deploy/CI, caching, queues and observability move to the pharmacy app "from day one" instead of being learned twice. Bookings skipped (repeats locking). Rule: no new project until the pharmacy app is deployed and live.
+- **npm audit (taught + done):** what it is (installed packages vs the GitHub advisory database, like a car recall check); direct vs transitive dependencies (`npm ls <pkg>` shows the path); severity label vs real exposure (critical cross-spawn only runs at argon2 install; high body-parser sits in front of every request); semantic versioning MAJOR.MINOR.PATCH; `npm audit fix` (safe, within range) vs `--force` (major jumps, can break: plan it, read the guide, test).
+  - Backend: `npm audit fix` (learner ran it) -> cross-spawn 7.1.2, body-parser 2.4.0, multer 2.5.0, qs 6.17.1 -> **0 vulnerabilities**, 27/27 tests pass.
+  - Frontend (Claude, at request): planned major upgrade `react-router-dom` 6.26 -> **7.18.7** (open-redirect / ReDoS advisories). App only uses BrowserRouter/Routes/Route/Link/NavLink/Navigate/useNavigate/useParams/useSearchParams, all unchanged in v7. `npm audit fix` also patched source-map-js and ws. Build passes; browser-checked home, product page, reset page `?token=`, orders. **Still open (dev-only):** esbuild/vite advisory needs Vite 5 -> 8 (major) — do it as a planned task in the pharmacy app or before any Marketspace deploy.
+- **Pushed to GitHub 2026-12-08** (first push since `9bf794f`): admin revenue stats, 2026-12-06 bug and test fixes, rate limiting, helmet, CSRF guard, npm audit fixes, React Router 7. The "commit + push" items in the older resume blocks below are done.
+- **Next after password reset:** README for Marketspace, final push, then the pharmacy app.
+- **Gotcha:** `npm install` in a shell with `NODE_ENV=production` OMITS and REMOVES devDependencies (it deleted Vite once). In the Desktop Commander shell always set `$env:NODE_ENV="development"` before npm commands.
+
+### Resume here - 2026-12-08 (CSRF done; next = password reset)
+
+- **CSRF (learner-written line by line):** `backend/middleware/csrfGuard.js`: GET/HEAD/OPTIONS pass; `req.get("Origin")` in `FRONTEND_ORIGINS` passes; no Origin passes (not a browser: curl/tests, can't be CSRF); anything else (incl. `Origin: null`) -> 403 "Request blocked: it did not come from Marketspace.". Mounted in `index.js` after webhooks, apiLimiter and `cors`, before `express.json()`. Optional `console.warn` log line for blocked requests not added yet.
+- **Verified:** forged POST/DELETE from `https://cute-cats.example` and `Origin: null` -> 403; GET from evil origin -> 200 (harmless); POST/DELETE with `Origin: http://localhost:5175` and from the real browser via Vite -> 201/200; no-Origin -> 201; 27/27 tests pass.
+- **Taught:** CSRF name; attacker never sees the cookie, the victim's browser attaches it automatically; `requireAuth` checks WHO, csrfGuard checks WHERE FROM; CORS hides replies but doesn't stop simple requests (HTML forms skip preflight) and the server code runs anyway; `sameSite` strict/lax/none and Lax's gaps (state-changing GETs, same-site subdomains, old browsers); Origin / Sec-Fetch-Site set by the browser; defence in depth; vague replies to outsiders, details in server logs.
+- **Unanswered check questions:** why requireAuth wasn't enough; why no-Origin requests pass.
+- **Next: password reset.** Frontend contract already exists: `POST /api/auth/forgot-password { email }`, `POST /api/auth/reset-password { token, newPassword }`; `ResetPasswordPage` reads `?token=` from the URL.
+
+### Resume here - 2026-12-08 (later): security headers done; next = CSRF
+
+- **Security headers (learner-written by hand first, then helmet):**
+  - Learner wrote `middleware/securityHeaders.js` line by line to understand each header: removed `X-Powered-By`; `X-Content-Type-Options: nosniff`; `X-Frame-Options: DENY`; `Referrer-Policy: no-referrer`; `Strict-Transport-Security: max-age=31536000; includeSubDomains`; `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`. Mounted FIRST in `index.js` so every response (429s, webhook replies, errors) gets them.
+  - Then replaced it with `helmet` 8.3 (`npm install helmet` in backend), configured with the stricter API rules: `helmet({ contentSecurityPolicy: { useDefaults: false, directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } }, frameguard: { action: "deny" } })`, first middleware in `index.js`. Hand-written file and its import deleted (Claude, at request). Also deleted the unused duplicate `middleware/rateLimiters.js`.
+  - Verified: API sends 12 headers (CSP `default-src 'none';frame-ancestors 'none'`, COOP/CORP same-origin, HSTS, nosniff, X-Frame-Options DENY, no-referrer, X-XSS-Protection 0, and minor legacy ones); `X-Powered-By` gone; photos and pages still load through the Vite proxy; 27/27 tests pass.
+- **Taught:** what a response header is; MIME sniffing (and why it matters for photo uploads); clickjacking; Referer leaks (e.g. `?session_id=` after Stripe); HTTP vs HTTPS (what an attacker on Wi-Fi sees; read/change/fake) and HSTS (ignored on http://localhost, active after deploy); XSS and CSP as a guest list; why an API can use `default-src 'none'`; `X-` prefix history (don't memorise names, look them up on MDN); helmet is just middleware calling `res.setHeader`; default vs named exports; factory `helmet()` vs plain middleware; helmet's defaults are for page-serving apps, so configure stricter for a JSON API.
+- **Visual explainer:** "Security Headers Lab" artifact https://claude.ai/artifact/MUWF1qcgZHxmk13UTcc73e (real response labelled header by header, header families, attack simulations with the header on/off, hand-written vs helmet, every helmet 8.3 option, config builder, quiz).
+- **Known limit:** these headers only cover what Express sends. The React pages are served by Vite (dev) and later by a web server/static host, which needs its own headers (deployment section).
+- **Next:** CSRF -> password reset -> `npm audit` (4 vulnerabilities). Then commit + push (nothing pushed since 9bf794f; ask Mo first).
+
+### Resume here - 2026-12-08: rate limiting done; next = security headers (helmet)
+
+- **Rate limiting built (learner-written, step by step), `backend/middleware/rateLimiter.js` with `express-rate-limit` v8:**
+  - `apiLimiter`: per **IP**, 100 / 1 min, on all `/api` via `app.use("/api", apiLimiter)` in `index.js`, placed AFTER `app.use("/api/webhooks", ...)` so Stripe webhooks are never limited.
+  - `loginLimiter`: per IP, 5 / 15 min, `skipSuccessfulRequests: true` (only failed logins count). On `POST /api/auth/login`.
+  - `registerLimiter`: per IP, 5 / hour. On `POST /api/auth/register`.
+  - `checkoutLimiter`: per **user**, 10 / 15 min, `keyGenerator: (req) => \`user-${req.currentUser.id}\``. On `POST /api/orders/checkout`, placed AFTER `requireAuth` (logged-out junk never counts, and `req.currentUser` exists for the key).
+  - All use `standardHeaders: "draft-8"`, `legacyHeaders: false`, JSON `message`.
+- **Verified 2026-12-08:** 105 requests from one IP -> 100x 200 then 429 with `Retry-After: 60` and `RateLimit: "100-in-1min"; r=99`; a webhook POST while limited reached the signature check (400), not 429. Earlier: 5 failed logins -> 429. `npm test` 27/27 still pass (each test file is its own process with a fresh memory store; fragile once tests grow, handle in the testing section with `skip` in test env or a store reset).
+- **Taught:** what rate limiting is; fixed window / sliding window / token bucket / leaky bucket; memory store vs Redis (restart wipes counts; several servers need a shared store); 429 + `RateLimit` / `Retry-After` headers; middleware order matters (limiter after `requireAuth`, api limiter after webhooks); `keyGenerator` picks whose counter a request goes on; IP keys are unfair behind NAT/CGNAT and dodged by switching IP, user keys are dodged by making accounts, so use **layers** (IP + user); production layers (anycast/DNS, edge DDoS, WAF, load balancer, API gateway, app limiter, business rules). Visual explainer: "Rate Limiting Layers" artifact. Also networking: private IPs, DHCP, NAT, CGNAT, IPv6, how ISPs map IP+time to an account.
+- **Slips this session:** used `apiLimiter` in `index.js` without importing it (`ReferenceError: apiLimiter is not defined`, server crashed until fixed); limiter first placed before `requireAuth`.
+- **Environment gotcha (again):** the Desktop Commander shell has `NODE_ENV=production`. Start the backend with `$env:NODE_ENV="development"` first, otherwise the session cookie is `secure` and login "works" but no cookie is set over http (all logged-in routes 401).
+- **Tidy-ups still open:** ~~delete the unused duplicate `middleware/rateLimiters.js`~~ (done later 2026-12-08); commit and push (nothing pushed since 9bf794f: admin stats, bug fixes, test fixes, rate limiting).
+- **Deferred to later sections:** Redis store for limiters (caching/scaling section); automated tests for the limiters (testing section).
+- **Next (security section, in order):** security headers with `helmet` -> CSRF -> password reset -> `npm audit` (4 known vulnerabilities in dependencies).
+
+### Resume here - 2026-12-06: orders block done; next section = security and auth hardening
+
+- **2026-12-06 done (Claude-written at the learner's request, "no need to practise"):**
+  - `/api/admin/stats` now returns real `totalOrders` and `revenueCents` (scalar subqueries; only `paid`, `shipped`, `completed` count; `COALESCE(SUM(...), 0)::int`). Dashboard shows 26 orders / $13,153.90, matching the DB. Social test updated to compare with the DB instead of expecting 0.
+  - Fixed 3 failing tests: cart add for a missing listing returned 409 (now 404 "Listing not found.", real bug in `cartController.js`); cart privacy test added 7 of a stock-5 listing (now 3); avatar test's `local()` helper now handles relative photo URLs (PUBLIC_API_ORIGIN is empty in dev). **27/27 tests pass.**
+  - Stripe webhook returned 400 because the CLI's signing secret had changed since 2026-12-02; re-synced `STRIPE_WEBHOOK_SECRET` from `stripe listen --print-secret --api-key <key>`. If webhooks ever show `[400]`, re-sync this first.
+  - `.env` had a UTF-8 BOM (from a PowerShell write on 2026-12-02) that could hide `PORT`; rewritten without BOM.
+  - Login page lists the admin seed (`idris@marketspace.test`); the "Log in as admin" button is DEV-only. Start Vite with `NODE_ENV=development` (the Desktop Commander shell sets production, which hides DEV-only UI).
+- **Known bugs fixed 2026-12-06 (Claude-written at the learner's request; he understood each in plain English first):**
+  - Login email now lowercased + trimmed in `validateLogin` (was 401 for `LINA@...`).
+  - Register: `23505` on `users_name_key` → 409 "display name taken"; on `users_email_key` → 409 (covers the check-then-insert race).
+  - Login timing leak: always runs `argon2.verify`, against a startup `DUMMY_PASSWORD_HASH` when the email doesn't exist (measured ~31 ms both ways).
+  - Search: `utils/likePattern.js` `containsPattern()` escapes `\ % _` for ILIKE (search for `%` used to match everything); used in `searchController` and `listingsController`.
+  - DB rule `listings_product_needs_stock CHECK (type = 'service' OR stock IS NOT NULL)` (live DB + schema.sql); `errorHandlers.js` maps that 23514 to 400.
+  - Admin revenue uses `formatCurrency` ($13,153.90); removed `console.log(session)`.
+  - Still open (product decision, not a bug fix): any logged-in buyer can create listings — decide later whether listing promotes a buyer to seller or only sellers may list.
+  - 27/27 tests pass.
+- **Next section (learning):** rate limiting on login, then security headers, CSRF, password reset. Order/payment automated tests move to the later "testing depth" section.
+
+### Previous checkpoint - 2026-12-02: payments done
 
 - **Payments are complete for this project.** Verified end to end on 2026-12-02: real test payment -> webhook -> Paid (order 37); Cancel & refund -> Stripe refund succeeded, order `refunded`, stock back; simulated "DB failed after refund" -> `charge.refunded` webhook repaired it; duplicate webhook -> no change.
 - **Stripe CLI (fixed):** run the listener with the backend's own key so the account always matches (no browser login needed):
@@ -91,24 +155,24 @@ Last updated: 2026-12-02 (cancel + refund within 7 days, Stripe failure after CO
 
 1. ~~Real admin APIs~~ — done.
 2. ~~Comments/reviews writes, favorites and follows, profile edits/uploads~~ — done.
-3. **IN PROGRESS - orders/payments.** Done: cart (tests), orders data model, checkout transaction with locks and reservations, Stripe Checkout, webhook (paid + expired), order list/detail, pay link, basket cleared at checkout. Left, in order:
+3. **DONE (2026-12-06) - orders/payments.** Cart (tests), orders data model, checkout transaction with locks and reservations, Stripe Checkout, webhooks (paid, expired, refunded), order list/detail, pay link, cancel + refund, Stripe-failure handling, admin revenue stats. Leftovers below are optional tidy-ups:
    1. ~~Stripe CLI on the backend's account, webhook proven end to end~~ — done 2026-12-02.
    2. ~~`POST /api/orders/:orderId/cancel` (pending: expire session + cancel; paid < 7 days: refund)~~ — done 2026-12-02.
    3. ~~Stripe failing after COMMIT in checkout (cancel + stock back, basket kept)~~ and ~~`charge.refunded` safety net~~ — done 2026-12-02. Still open: idempotency key on session creation.
    4. Scheduled cleanup job for expired reservations (instead of running it on checkout/list).
-   5. Wire `totalOrders`/`revenueCents` into `/api/admin/stats` (update the social test that expects 0).
-   6. Tests: checkout, webhook (signed test payloads), order list/detail/pay/cancel, ownership 404s.
+   5. ~~Wire `totalOrders`/`revenueCents` into `/api/admin/stats`~~ — done 2026-12-06.
+   6. Tests: checkout, webhook (signed test payloads), order list/detail/pay/cancel, ownership 404s — moved to section 5 (testing depth).
    7. Tidy: remove dead preview JSX in `CheckoutPage.jsx`, move `validateWith` to its own file, reject services in `addToCart`, rename `getOrders.js` -> `ordersController.js`.
    8. Optional: put items back in the basket when an order expires; a payment-success page that shows "Confirming…".
 4. Service availability/bookings: conflict prevention and locking; messaging/notifications as further resources.
-5. Password reset, session/security hardening (including CSRF and rate limiting), integration tests for identity and authorization, and debugging practice.
+5. **IN PROGRESS:** security and auth hardening — ~~known login bugs~~ (done 2026-12-06), ~~rate limiting~~ (done 2026-12-08), ~~security headers~~ (helmet, done 2026-12-08), ~~CSRF~~ (done 2026-12-08), ~~`npm audit`~~ (done 2026-12-08), password reset (NEXT, last Marketspace topic); then (moved to the pharmacy app per the 2026-12-08 decision) integration tests for identity, authorization and the order/payment flow; debugging practice.
 6. Migrations, advanced SQL/indexes/EXPLAIN, architecture/refactoring, performance/caching, queues, deployment/CI, observability, and deeper Node internals as the app needs them.
 
 This is a learning sequence, not a claim that earlier curriculum phases are fully mastered. Existing verification below is historical and was not rerun for this documentation update.
 
-## Overall progress estimate: about 65%
+## Overall progress estimate: about 70%
 
-Rough estimate against the roadmap. Up from 63% (2026-11-26) after cancel + refund within 7 days, the Stripe-failure-after-COMMIT fix and the `charge.refunded` safety net (payments complete). Admin revenue stats and order/payment tests should bring it to about 67%. Still ahead after that: bookings and locking, advanced SQL and indexes, CSRF and rate limiting, password reset, broader testing for auth, migrations tooling, caching, queues, Docker, deployment, and observability. It is not a test-coverage or code-completion metric.
+Rough estimate against the full roadmap. Up from 66% (2026-12-06) after login bug fixes, layered rate limiting, security headers, CSRF and npm audit. Security section: only password reset left (~1%). Per the 2026-12-08 decision, the rest of the roadmap is learned in the pharmacy app, so Marketspace's own finish line is password reset + push + README. Still ahead (in the pharmacy app): TypeScript, broader testing, migrations tooling, advanced SQL and indexes, caching, queues, Docker, deployment, observability and AI features. It is not a test-coverage or code-completion metric.
 
 ## Public marketplace foundation — complete
 

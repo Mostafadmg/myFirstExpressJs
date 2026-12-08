@@ -64,13 +64,11 @@ export function LoginPage() {
         <p>Password for these accounts is <strong>marketspace123</strong></p>
         <p className="muted">lina@marketspace.test — buyer</p>
         <p className="muted">mostafa@marketspace.test — seller</p>
+        <p className="muted">idris@marketspace.test — admin</p>
         {import.meta.env.DEV && (
-          <p className="muted">
-            idris@marketspace.test — admin{" "}
-            <button type="button" className="btn" onClick={loginAsAdmin} disabled={isSubmitting}>
-              Log in as admin
-            </button>
-          </p>
+          <button type="button" className="btn" onClick={loginAsAdmin} disabled={isSubmitting}>
+            Log in as admin
+          </button>
         )}
       </div>
     </div>

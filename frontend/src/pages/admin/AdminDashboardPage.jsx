@@ -3,6 +3,7 @@ import { getPlatformStats } from "../../api/adminApi.js";
 import { Sidebar } from "../../components/layout/Sidebar.jsx";
 import { LoadingSpinner } from "../../components/common/LoadingSpinner.jsx";
 import { ErrorMessage } from "../../components/common/ErrorMessage.jsx";
+import { formatCurrency } from "../../utils/formatters.js";
 
 const ADMIN_LINKS = [
   { to: "/admin", label: "Overview" },
@@ -40,7 +41,7 @@ export function AdminDashboardPage() {
             <div className="card stat"><p className="muted">Users</p><h2>{stats.totalUsers}</h2></div>
             <div className="card stat"><p className="muted">Listings</p><h2>{stats.totalListings}</h2></div>
             <div className="card stat"><p className="muted">Orders</p><h2>{stats.totalOrders}</h2></div>
-            <div className="card stat"><p className="muted">Revenue</p><h2>${(stats.revenueCents / 100).toFixed(2)}</h2></div>
+            <div className="card stat"><p className="muted">Revenue</p><h2>{formatCurrency(stats.revenueCents)}</h2></div>
           </div>
         )}
       </div>

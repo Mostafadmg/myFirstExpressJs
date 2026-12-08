@@ -118,14 +118,17 @@ export async function getPlatformStats(req, res) {
       (SELECT COUNT(*)::int FROM users WHERE is_banned) AS "bannedUsers",
       (SELECT COUNT(*)::int FROM listings) AS "totalListings",
       (SELECT COUNT(*)::int FROM comments) AS "totalComments",
-      (SELECT COUNT(*)::int FROM reviews) AS "totalReviews"
+      (SELECT COUNT(*)::int FROM reviews) AS "totalReviews",
+      -- Real sales only: pending (unpaid), cancelled and refunded orders are not revenue.
+      (SELECT COUNT(*)::int FROM orders
+         WHERE status IN ('paid', 'shipped', 'completed')) AS "totalOrders",
+      (SELECT COALESCE(SUM(total_cents), 0)::int FROM orders
+         WHERE status IN ('paid', 'shipped', 'completed')) AS "revenueCents"
   `;
 
   const result = await pool.query(sql);
 
-  // Orders and revenue arrive with the orders table (Block 3). Until then the
-  // dashboard contract is kept stable by returning zeros.
-  return res.json({ ...result.rows[0], totalOrders: 0, revenueCents: 0 });
+  return res.json(result.rows[0]);
 }
 
 // GET /api/admin/listings?page=&limit=

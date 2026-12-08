@@ -153,13 +153,14 @@ test("patch: sets an exact quantity, validates, 404 when not in cart", async () 
 });
 
 test("carts are private: one user never sees or changes another's", async () => {
-  await other.post("/cart/items", { listingId: listingB, quantity: 7 });
+  // 3, not 7: the test listings have stock 5, and adding more than the stock is a 409.
+  await other.post("/cart/items", { listingId: listingB, quantity: 3 });
 
   const mine = (await buyer.get("/cart")).body.items.find((i) => i.listingId === listingB);
   assert.equal(mine.quantity, 2); // untouched by other's add
   const theirs = (await other.get("/cart")).body.items;
   assert.equal(theirs.length, 1);
-  assert.equal(theirs[0].quantity, 7);
+  assert.equal(theirs[0].quantity, 3);
 
   await other.del(`/cart/items/${listingB}`);
   const stillMine = (await buyer.get("/cart")).body.items.find((i) => i.listingId === listingB);

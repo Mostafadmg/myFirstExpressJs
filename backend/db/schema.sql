@@ -53,7 +53,9 @@ CREATE TABLE listings (
   type TEXT NOT NULL CHECK (type IN ('product', 'service')),
   category_id INTEGER NOT NULL REFERENCES categories (id),
   stock INTEGER CHECK (stock >= 0),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  -- A product must always have a stock number; a service has none.
+  CONSTRAINT listings_product_needs_stock CHECK (type = 'service' OR stock IS NOT NULL)
 );
 
 CREATE TABLE listing_photos (

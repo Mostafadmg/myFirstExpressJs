@@ -1,8 +1,9 @@
 import { pool } from "../db.js";
 import { photoUrl } from "../config.js";
+import { containsPattern } from "../utils/likePattern.js";
 
 export async function search(req, res) {
-  const pattern = `%${req.validatedQuery.q}%`;
+  const pattern = containsPattern(req.validatedQuery.q);
 
   const [listingResult, userResult] = await Promise.all([
     pool.query(

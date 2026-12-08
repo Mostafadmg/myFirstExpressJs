@@ -123,8 +123,15 @@ test("admin stats matches the database", async () => {
   assert.equal(r.body.totalUsers, users);
   assert.equal(r.body.totalListings, listings);
   assert.equal(typeof r.body.bannedUsers, "number");
-  assert.equal(r.body.totalOrders, 0);
-  assert.equal(r.body.revenueCents, 0);
+  // Only real sales count: paid, shipped, completed (not pending/cancelled/refunded).
+  const sales = (
+    await pool.query(`
+      SELECT COUNT(*)::int AS n, COALESCE(SUM(total_cents), 0)::int AS cents
+      FROM orders WHERE status IN ('paid', 'shipped', 'completed')
+    `)
+  ).rows[0];
+  assert.equal(r.body.totalOrders, sales.n);
+  assert.equal(r.body.revenueCents, sales.cents);
 });
 
 test("admin can list and remove listings; the old /listings/check route is gone", async () => {
@@ -315,7 +322,11 @@ function form(field, buffer, type, name) {
   return f;
 }
 
-const local = (url) => url.replace("http://localhost:5000", baseUrl);
+// Photo URLs are relative ("/photos/...") when PUBLIC_API_ORIGIN is empty
+// (dev, behind the Vite proxy), or absolute when it is set. Point both at
+// the test server.
+const local = (url) =>
+  url.startsWith("/") ? `${baseUrl}${url}` : url.replace(/^https?:\/\/[^/]+/, baseUrl);
 
 test("avatar + cover upload: self only, real image only, old upload replaced", async () => {
   assert.equal((await buyer.post(`/users/${sellerId}/avatar`, form("avatar", PNG, "image/png", "a.png"))).status, 403);

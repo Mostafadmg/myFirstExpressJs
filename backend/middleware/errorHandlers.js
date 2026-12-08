@@ -21,6 +21,12 @@ export function errorHandler(error, req, res, next) {
     return res.status(400).json({ message: "Request body must contain valid JSON." });
   }
 
+  // Database CHECK rule refused the data (e.g. a product saved without stock).
+  // That is bad input from the client, not a server bug.
+  if (error.code === "23514" && error.constraint === "listings_product_needs_stock") {
+    return res.status(400).json({ message: "Stock is required for products." });
+  }
+
   if (error.status && error.status >= 400 && error.status < 500) {
     return res.status(error.status).json({ message: error.message });
   }

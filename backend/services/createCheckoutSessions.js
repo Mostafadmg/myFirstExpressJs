@@ -44,7 +44,6 @@ export async function createCheckoutSession({
     cancel_url: `${FRONTEND_ORIGIN}/cart`,
   });
 
-  console.log(session);
 
   return session;
 }

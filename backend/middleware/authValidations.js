@@ -1,7 +1,8 @@
 import { z } from "zod";
 
 const loginSchema = z.object({
-  email: z.string().trim().pipe(z.email()),
+  // Lowercased like sign-up, so "LINA@Marketspace.test" finds "lina@marketspace.test".
+  email: z.string().trim().toLowerCase().pipe(z.email()),
   password: z.string().min(1),
 });
 

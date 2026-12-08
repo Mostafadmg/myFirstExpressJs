@@ -48,7 +48,7 @@ export async function addToCart(req, res) {
   );
 
   if (listingIdResult.rows.length === 0) {
-    return res.status(409).json({ message: "listing does not exist" });
+    return res.status(404).json({ message: "Listing not found." });
   }
 
   const listing = listingIdResult.rows[0];

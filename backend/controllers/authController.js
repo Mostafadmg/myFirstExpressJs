@@ -1,6 +1,11 @@
 import * as argon2 from "argon2";
 import { pool } from "../db.js";
 
+// A real argon2 hash of a throwaway password, made once at startup. When a login
+// email doesn't exist we still verify against this, so "no such email" takes as
+// long as "wrong password" and response times can't reveal which emails exist.
+const DUMMY_PASSWORD_HASH = await argon2.hash("not-a-real-password-just-for-timing");
+
 export async function register(req, res) {
   const { name, email, password } = req.body;
 
@@ -14,12 +19,30 @@ export async function register(req, res) {
 
   const passwordHash = await argon2.hash(password);
 
-  const result = await pool.query(
-    `INSERT INTO users (name, role, email, password_hash)
-   VALUES ($1, 'buyer', $2, $3)
-   RETURNING id, name, role, email`,
-    [name, email, passwordHash],
-  );
+  let result;
+  try {
+    result = await pool.query(
+      `INSERT INTO users (name, role, email, password_hash)
+     VALUES ($1, 'buyer', $2, $3)
+     RETURNING id, name, role, email`,
+      [name, email, passwordHash],
+    );
+  } catch (err) {
+    // 23505 = a UNIQUE rule said no. Turn it into a clear 409 instead of a 500.
+    if (err.code === "23505" && err.constraint === "users_name_key") {
+      return res.status(409).json({
+        message: "That display name is already taken. Please choose another.",
+      });
+    }
+    // Two sign-ups with the same email at the same moment can both pass the
+    // check above; the database rule still stops the second one.
+    if (err.code === "23505" && err.constraint === "users_email_key") {
+      return res.status(409).json({
+        message: "An account with this email already exists. Please try logging in.",
+      });
+    }
+    throw err;
+  }
 
   const user = result.rows[0];
 
@@ -99,13 +122,14 @@ export async function login(req, res) {
 
   const user = result.rows[0];
 
-  if (!user) {
-    return res.status(401).json({ message: "Email or password is incorrect" });
-  }
+  // Always run the slow argon2 check, even with no user (against the dummy hash),
+  // so both failure paths take the same time.
+  const passwordMatches = await argon2.verify(
+    user ? user.password_hash : DUMMY_PASSWORD_HASH,
+    password,
+  );
 
-  const passwordMatches = await argon2.verify(user.password_hash, password);
-
-  if (!passwordMatches) {
+  if (!user || !passwordMatches) {
     return res.status(401).json({ message: "Email or password is incorrect" });
   }
 

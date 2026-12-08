@@ -16,13 +16,26 @@ import reviewsRouter from "./routes/reviews.js";
 import favoritesRouter from "./routes/favorites.js";
 import cartRouter from "./routes/cart.js";
 import checkoutRouter from "./routes/order.js";
-import { stripe } from "./stripe.js";
 import webhooksRouter from "./routes/webhooks.js";
+import { apiLimiter } from "./middleware/rateLimiter.js";
+import { csrfGuard } from "./middleware/csrfGuard.js";
+import helmet from "helmet";
+// START OF MIDDLEWARE
 export const app = express();
 
-// START OF MIDDLEWARE
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+    },
+    frameguard: { action: "deny" },
+  }),
+);
 
 app.use("/api/webhooks", webhooksRouter);
+
+app.use("/api", apiLimiter);
 
 app.use(
   cors({
@@ -30,6 +43,8 @@ app.use(
     credentials: true,
   }),
 );
+
+app.use(csrfGuard);
 
 app.use(express.json());
 
