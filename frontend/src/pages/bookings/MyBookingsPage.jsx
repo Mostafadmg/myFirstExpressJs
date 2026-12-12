@@ -29,8 +29,13 @@ export function MyBookingsPage() {
   }
 
   async function handleCancel(bookingId) {
-    await cancelBooking(bookingId);
-    load();
+    try {
+      await cancelBooking(bookingId);
+      load();
+    } catch (err) {
+      setError(err);
+      setStatus("error");
+    }
   }
 
   if (status === "loading") return <div className="page"><LoadingSpinner /></div>;

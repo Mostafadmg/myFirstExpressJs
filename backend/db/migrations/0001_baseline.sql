@@ -1,19 +1,12 @@
--- Development schema for Marketspace.
--- Drops and recreates all tables. Run this first, then seed.sql.
-
-DROP TABLE IF EXISTS order_items;
-DROP TABLE IF EXISTS orders;
-DROP TABLE IF EXISTS cart_items;
-DROP TABLE IF EXISTS favorites;
-DROP TABLE IF EXISTS follows;
-DROP TABLE IF EXISTS reviews;
-DROP TABLE IF EXISTS comments;
-DROP TABLE IF EXISTS listing_photos;
-DROP TABLE IF EXISTS listings;
-DROP TABLE IF EXISTS categories;
-DROP TABLE IF EXISTS user_sessions;
-DROP TABLE IF EXISTS users;
-
+-- 0001_baseline.sql
+-- The Marketspace database as it was when migrations were introduced (12 Dec 2026).
+-- Every structure change after this point goes in a NEW numbered migration file.
+--
+-- On a brand-new, empty database the runner applies this file like any other.
+-- On a database that already had these tables (the dev DB on 12 Dec 2026), this
+-- file was recorded in schema_migrations as already applied, without running it.
+--
+-- Never edit this file. To change the structure, write 0002_..., 0003_..., etc.
 
 -- express-session store (connect-pg-simple). Created here so the app does not
 -- race on createTableIfMissing under load.
@@ -136,3 +129,40 @@ CREATE TABLE order_items (
 );
 
 CREATE INDEX idx_order_items_order_id ON order_items (order_id);
+
+
+CREATE TABLE password_reset_tokens (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+
+CREATE INDEX idx_password_reset_tokens_user_id ON password_reset_tokens (user_id);
+
+
+-- Service bookings: one row per booked time slot.
+-- "completed" is not stored: a confirmed booking whose end time has passed
+-- is reported as completed when it is read (no scheduled job needed).
+CREATE TABLE bookings (
+  id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  listing_id INTEGER NOT NULL REFERENCES listings (id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  starts_at TIMESTAMPTZ NOT NULL,
+  ends_at TIMESTAMPTZ NOT NULL,
+  status TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  cancelled_at TIMESTAMPTZ,
+  CONSTRAINT bookings_end_after_start CHECK (ends_at > starts_at)
+);
+
+-- The double-booking guard. Only ONE confirmed booking may exist per service
+-- per start time, enforced by the database itself, so two people clicking the
+-- same slot at the same moment cannot both win. Cancelled rows are excluded
+-- (partial index), so a cancelled slot can be booked again.
+CREATE UNIQUE INDEX bookings_one_per_slot ON bookings (listing_id, starts_at) WHERE status = 'confirmed';
+
+CREATE INDEX idx_bookings_user_id ON bookings (user_id);

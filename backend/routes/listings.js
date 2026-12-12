@@ -24,6 +24,8 @@ import { validateUploadedImages } from "../middleware/validateUploadedImages.js"
 import { createComment } from "../controllers/commentsController.js";
 import { createReview } from "../controllers/reviewsController.js";
 import { validateComment, validateReview } from "../middleware/socialValidations.js";
+import { validateAvailabilityQuery } from "../middleware/bookingValidations.js";
+import { getAvailability } from "../controllers/bookingsController.js";
 
 const router = express.Router();
 router.post("/", requireAuth, validateListing, createListing);
@@ -40,6 +42,7 @@ router.post(
 );
 router.get("/:id/comments", validateId, getCommentsForListing);
 router.get("/:id/reviews", validateId, getReviewsForListing);
+router.get("/:id/availability", validateId, validateAvailabilityQuery, getAvailability);
 router.post(
   "/:id/comments",
   requireAuth,

@@ -17,6 +17,7 @@ import favoritesRouter from "./routes/favorites.js";
 import cartRouter from "./routes/cart.js";
 import checkoutRouter from "./routes/order.js";
 import webhooksRouter from "./routes/webhooks.js";
+import bookingsRouter from "./routes/bookings.js";
 import { apiLimiter } from "./middleware/rateLimiter.js";
 import { csrfGuard } from "./middleware/csrfGuard.js";
 import helmet from "helmet";
@@ -69,6 +70,7 @@ app.use("/api/reviews", reviewsRouter);
 app.use("/api/favorites", favoritesRouter);
 app.use("/api/cart", cartRouter);
 app.use("/api/orders", checkoutRouter);
+app.use("/api/bookings", bookingsRouter);
 
 app.use(notFound);
 app.use(errorHandler);

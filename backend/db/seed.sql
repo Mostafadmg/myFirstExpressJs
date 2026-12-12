@@ -1,5 +1,6 @@
 -- Development sample data for Marketspace.
--- Run schema.sql first, then run this whole file.
+-- Development only: empties the main tables, then inserts demo data.
+-- Build the structure first with `npm run migrate up`, then run `npm run db:seed`.
 
 INSERT INTO users (
   name,
@@ -146,6 +147,7 @@ ON CONFLICT (slug) DO UPDATE
 SET name = EXCLUDED.name;
 
 TRUNCATE TABLE
+  bookings,
   order_items,
   orders,
   cart_items,

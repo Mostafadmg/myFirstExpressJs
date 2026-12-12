@@ -17,6 +17,16 @@ export const registerLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Each request can send a real email: protects people's inboxes from being
+// flooded and our email quota (Resend free plan: 100/day) from being burned.
+export const forgotPasswordLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  message: { message: "Too many password reset requests. Please try again later." },
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+});
+
 export const checkoutLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,

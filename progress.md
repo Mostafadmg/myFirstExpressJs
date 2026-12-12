@@ -1,8 +1,80 @@
 # Marketspace project progress
 
-Last updated: 2026-12-08 (rate limiting, helmet, CSRF, npm audit done; next = password reset, then switch to the pharmacy app)
+Last updated: 2026-12-11 (security section and bookings done; next = learn migrations in Marketspace, then push, README, pharmacy app)
 
 ## Current learning checkpoint
+
+### Resume here - 2026-12-11 (later): security finished + bookings built; next = MIGRATIONS (learner-taught, in Marketspace)
+
+- **PLAN CHANGE (2026-12-11, learner):** Claude finishes security leftovers and bookings himself; then Mo LEARNS migrations in Marketspace; then finish Marketspace; then the pharmacy app.
+- **Security leftovers (Claude, at request):**
+  - `resetPassword`: input must be strings, password 8-128 chars (cap stops argon2 CPU abuse).
+  - `forgotPassword`: email sending wrapped in try/catch, failures logged, same `RESET_REPLY` (a 500 would leak which emails exist; Resend's test sender rejects non-owner addresses).
+  - `csrfGuard`: `console.warn` with method, path and Origin when it blocks.
+  - `SESSION_SECRET` rotated in `.env` (value never shown) because the old one was pasted in chat; everyone had to log in again. **Still for Mo:** roll the Stripe restricted key in the Stripe Dashboard and update `STRIPE_SECRET_KEY`.
+  - New tests `test/passwordReset.test.js` (unknown email same reply; bad input/unknown/expired tokens 400; valid reset changes password, kills existing sessions, old password 401, new 200, link single-use, spare link deleted, `used_at` set).
+- **Bookings (Claude, at request), matching `frontend/src/api/bookingsApi.js`:**
+  - Table `bookings` (identity id, listing_id FK CASCADE, user_id FK CASCADE, starts_at/ends_at TIMESTAMPTZ, status confirmed|cancelled, created_at, cancelled_at, CHECK end > start). **Double-booking guard = partial unique index `bookings_one_per_slot ON (listing_id, starts_at) WHERE status = 'confirmed'`** (cancelled slots can be rebooked). Index on user_id. In `schema.sql` (DROP first) and created in the live DB (CREATE only, in a transaction).
+  - Rules in `utils/bookingRules.js`: Europe/London, one-hour slots 09:00-17:00 (first 9, last 16), up to 60 days ahead.
+  - `GET /api/listings/:id/availability?date=YYYY-MM-DD` → `{ slots: [{ start, end, isAvailable }] }`, built in SQL with `generate_series` + `(date + time) AT TIME ZONE 'Europe/London'` (DST-safe); available = future, inside window, no confirmed booking. 404 unknown listing, 400 product, 400 bad date.
+  - `POST /api/bookings { listingId, start, end }` (requireAuth, Zod `z.iso.datetime`): 404/400 listing checks, 403 own service, server re-checks the slot (right length, on the hour, opening hours, future, window) → INSERT → 201; unique-index violation 23505 → 409 "slot has just been booked". No SELECT-then-INSERT (race).
+  - `GET /api/bookings/mine` → array with `listingTitle`, status `completed` computed when a confirmed booking has ended.
+  - `POST /api/bookings/:id/cancel`: one atomic UPDATE (owner, confirmed, not started) → 200; else 404 (not yours/none, IDOR-safe) or 409 (already cancelled / started).
+  - Files: `controllers/bookingsController.js`, `routes/bookings.js` (mounted `/api/bookings`), availability route in `routes/listings.js`, `middleware/bookingValidations.js`, `utils/bookingRules.js`, `test/bookings.test.js` (6 tests incl. two simultaneous bookings → exactly [201, 409]).
+  - Frontend: `BookingCalendarPage` now catches booking errors (shows the 409 message, reloads slots, disables buttons while booking); `MyBookingsPage` catches cancel errors.
+- **Verified:** `npm test` 36/36; browser as Idris: Film camera lesson → slots (past 09:00 disabled) → book 14:00 → My bookings "Confirmed" → Cancel → "Cancelled"; frontend build passes.
+- **Migrations course page (2026-12-12):** "Database Migrations Course" https://claude.ai/artifact/7bidH39mGTFfJ9X4rCfuMw (Marketspace's real structure history as migrations 0001-0009, run-migrate simulator on three databases incl. a failing migration, tracking table, the 40-line runner stepped line by line, node-pg-migrate/Knex/Prisma/Drizzle/Flyway compared, up/down, safe vs risky changes, expand/contract, workflow, the Marketspace build plan, quiz).
+- **Migrations setup (Claude, at request, 2026-12-12):** created `backend/db/migrations/` with `0001_baseline.sql` (schema.sql without DROP lines, 14 tables, header says never edit). Verified by applying it to a throwaway database and comparing with the live dev DB: 79 columns, 127 constraints, 31 indexes identical. Only drift found: an empty leftover table `carts` (0 columns, 0 rows, nothing references it) exists in the live DB but in no file; left in place for Mo's first real migration (`0002_drop_unused_carts_table.sql`: `DROP TABLE IF EXISTS carts;`). Created `schema_migrations (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ DEFAULT NOW())` in the live DB and recorded `0001_baseline.sql` as applied (baselined, not run). Added a WARNING header to `schema.sql`. **Runner built by Claude at Mo's request (2026-12-12):** `backend/scripts/migrate.js` (the course-page runner + an "up to date" message when nothing applies) and `"migrate": "node --env-file=.env scripts/migrate.js"` in package.json. Verified: dev DB → "Database is up to date" (exit 0); brand-new empty DB → "applied 0001_baseline.sql", 15 tables (14 + schema_migrations), second run skips it; throwaway DB dropped. Mo then walked through the runner line by line (imports, `new URL(..., import.meta.url)` + trailing slash, the loop, transaction, `process.exitCode`, `pool.end()`) and decided to switch to a library.
+  - `0002_drop_unused_carts_table.sql` created by Claude (`DROP TABLE IF EXISTS carts;`), **not yet applied** (carts still in the dev DB).
+  - **Switching to node-pg-migrate (2026-12-12, in progress, taught step by step):** concepts covered (same loop as our runner; table `pgmigrations` with `id, name, run_on`, name stored without `.sql`; inserts its row in the same transaction; commands up/down/create/redo/status; `--fake` to record the baseline; advisory lock, default mode `fail`, `--advisory-lock-mode wait` to queue; goes in `dependencies` because migrations run on the production server; runs only when you run the command, never from the app).
+  - Done: `npm install node-pg-migrate` → **9.0.1** in `dependencies` (Mo).
+  - Gotcha: the `node-pg-migrate`/`npx` shim breaks under `cmd.exe` because the project path contains `&` ("Learning & Practice"). Fix: call the CLI file directly with node.
+  - **Next steps:**
+    1. ~~`"migrate"` script → `node --env-file=.env node_modules/node-pg-migrate/bin/node-pg-migrate.js -m db/migrations`~~ DONE (Mo, 2026-12-12).
+    2. ~~`DATABASE_URL` in `.env`~~ DONE (Claude at request, built from the DB_ values, password URL-encoded, never displayed; connection verified: db marketspace, user postgres). Placeholder added to `.env.example`. Keep the DB_ lines: `db.js` uses them. Change the password in both places.
+    3-7. **ALL DONE (Claude at request, 2026-12-12 ~13:00, after teaching steps 3-7 and `--fake`):**
+       - 0002 got `-- Up Migration` (DROP TABLE IF EXISTS carts) / `-- Down Migration` (CREATE TABLE IF NOT EXISTS carts ()). Markers are matched case-insensitively (`^\s*--[\s-]*up\s+migration`, read from the v9 code). A file with no markers runs whole as up with no down, so 0001 is unedited and cannot be undone.
+       - `npm run migrate -- up 1 --fake` → pgmigrations row 1 `0001_baseline` (no SQL run).
+       - `up` → 0002 applied (carts gone). `up` again → "No migrations to run!". `down` → carts recreated, row deleted. `up` → dropped again.
+       - `0003_drop_old_schema_migrations_table.sql` (Up DROP / Down recreate) applied. `scripts/migrate.js` and the empty `scripts/` folder deleted.
+       - Fresh-DB proof: empty DB → `migrate up` applied 0001-0003 → identical to the live dev DB (15 tables, 82 columns, 131 constraints, 32 indexes). seed.sql then FAILED: its TRUNCATE list lacked `bookings` (FK to listings, since 2026-12-11). **Fixed seed.sql** (added `bookings` to the TRUNCATE). Seed loaded; `npm test` against the fresh DB **36/36**. Throwaway DB dropped.
+       - **`db/schema.sql` deleted** (still in git history). `db/` now = `migrations/` + `seed.sql`.
+       - Live dev DB: pgmigrations = 0001, 0002, 0003; no carts, no schema_migrations. Note: 0001's header comment mentions schema_migrations (historical; never edit an applied migration).
+  - **New-database setup now:** `npm install` → `.env` from `.env.example` → create empty DB → `npm run migrate up` → load `db/seed.sql` → `npm run dev`.
+  - **Change workflow:** new numbered file with Up + Down → `npm run migrate up` → test (wrong? `down`, fix, `up`) → commit with the code that uses it → on deploy `migrate up` runs before the app starts. Never edit a committed/applied migration.
+  - **Still open:** a `db:seed` npm script (seed is still run by hand); `--advisory-lock-mode wait` for deploys; README setup section; commit + push.
+- **MIGRATIONS DONE (2026-12-12, Mo: "migrations I fully understood").**
+- **Marketspace wrap-up (Claude at request, 2026-12-12 ~13:10):**
+  - `npm run db:seed` → `backend/scripts/seed.js` (runs seed.sql in one transaction, refuses when NODE_ENV=production; verified).
+  - seed.sql header now points at `migrate up` + `db:seed`.
+  - `.env.example` lists every variable the code reads, with placeholders only.
+  - Root `README.md` (features, stack, security, local setup, migrations, tests, layout).
+  - Personal email removed from progress.md before pushing (public repo).
+  - New-developer setup verified end to end on a throwaway DB (migrate up → db:seed → 36/36). Dev DB 36/36.
+  - Committed and pushed (see git log).
+  - **Left for Mo:** roll the Stripe restricted key in the Stripe Dashboard and update `STRIPE_SECRET_KEY`. Then the pharmacy app (TypeScript, Mo writes the core, tests + migrations + Docker from day one, fictional data only).
+
+### Resume here - 2026-12-11: password reset BUILT (end-to-end test pending)
+
+- **Backend complete (learner-written step by step):** `controllers/passwordResetController.js`
+  - `forgotPassword`: normalise email → find user → `RESET_REPLY` if none → `randomBytes(32)` token → SHA-256 hash → INSERT (expires `NOW() + 30 min`) → link `${FRONTEND_ORIGIN}/reset-password?token=...` → `sendPasswordResetEmail(user.email, link)` → same `RESET_REPLY`.
+  - `resetPassword`: guard (token + password ≥ 8) → SHA-256 token + `argon2.hash` OUTSIDE the transaction → BEGIN → atomic claim `UPDATE ... SET used_at = NOW() WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW() RETURNING user_id` → none = ROLLBACK + 400 → `UPDATE users SET password_hash` → delete the user's other unused tokens → `DELETE FROM user_sessions WHERE sess ->> 'userId' = $1` (log out everywhere) → COMMIT → 200.
+  - Routes: `POST /api/auth/forgot-password` (with `forgotPasswordLimiter`: IP, 5/hour, added by Claude 2026-12-11, verified 5×200 then 429) and `POST /api/auth/reset-password`.
+- **Email:** `services/emailService.js` (Nodemailer transporter from `SMTP_*` env vars, `secure: false` for 587, `sendPasswordResetEmail(to, link)`, `from: process.env.EMAIL_FROM`), HTML template `backend/email-templates/password-reset.html` (tables + inline styles, `{{RESET_LINK}}`/`{{EXPIRES_MINUTES}}` swapped with `replaceAll`, read once at startup via `new URL(..., import.meta.url)`). Provider: **Resend** over SMTP (`smtp.resend.com`, user `resend`, key as password, `EMAIL_FROM=Marketspace <onboarding@resend.dev>`). Test sender only delivers to the Resend sign-up address, so seed user **Nora (id 2) has the developer's own Resend sign-up address as her email in the dev DB** (reverts on a seed rebuild). A real reset email arrived 2026-12-10; the link opens `ResetPasswordPage`.
+- **Frontend:** no changes needed; `ForgotPasswordPage`/`ResetPasswordPage` + `authApi.js` already matched the contract.
+- **Verified:** fake email → 200 same reply; fake token → 400; limiter → 429 after 5; 27/27 tests pass.
+- **Still to do:** (1) end-to-end test in the browser: request reset for Nora → click Gmail link → set new password → log in with it → old password fails → same link again → 400; check `used_at` set and Nora's sessions deleted. (2) Optional: cap password length (e.g. > 128 → 400) against argon2 CPU abuse. (3) Later (pharmacy app): send emails from a background queue so the reply time doesn't reveal which emails exist. (4) Commit + push.
+- **Security reminder:** Mo pasted his real `.env` in chat on 2026-12-10. Recommended: roll the Stripe restricted key in the Stripe Dashboard and generate a new `SESSION_SECRET`.
+- **Taught 2026-12-09/11:** email delivery end to end (explainer page "How Email Works" https://claude.ai/artifact/EGMvqYLpbizQARTLAzAsm4), SMTP basics (host/port/secure/auth, 587 STARTTLS vs 465, 2xx/4xx/5xx), Nodemailer as an SMTP client library, Ethereal vs Resend, SMTP vs a provider's HTTP API, credentials from docs vs the secret from the dashboard, From addresses need a verified domain, `.env` vs `.env.example`, placeholders carry data not SQL, bytes/hex/2^256, hash families and fast vs slow hashing, `RETURNING`, `IS NULL`, atomic claim, session lifecycle (express-session + connect-pg-simple, signed `connect.sid`, `sess` JSON contents, `->>`, regenerate against session fixation, why only `userId` is stored, logout/destroy).
+
+### Resume here - 2026-12-09: password reset in progress
+
+- **Built so far (learner-written):** `controllers/passwordResetController.js` with `forgotPassword` and `resetPassword` stubs (501); routes `POST /api/auth/forgot-password` and `POST /api/auth/reset-password` in `routes/auth.js` (verified 501). Table `password_reset_tokens` (id SERIAL PK, user_id INTEGER NOT NULL FK users ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, expires_at TIMESTAMPTZ NOT NULL, used_at TIMESTAMPTZ NULL = unused, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()) + index on user_id, in `schema.sql` (DROP line first, child before parent) and in the live DB.
+- **Incident 2026-12-09:** the SQL tool ran the WHOLE `schema.sql` (drops every table) instead of only the two new statements; it stopped at a `CREAT` typo, so most tables were gone, then seed.sql failed on `categories`. Claude rebuilt the DB from schema.sql + seed.sql in one transaction (fresh seed data: 28 users, 22 listings, 30 orders; test orders 31-37 and other dev changes since 16 Nov are gone; everyone logged out). 27/27 tests pass, sequences OK. **Lesson:** to add one table, highlight only those statements and run the selection (or paste them into a new query tab); never "run file" on schema.sql unless you mean to wipe the DB.
+- **Also 2026-12-09:** restarting the backend, Claude stopped Node processes by matching `index.js`, which also stopped Mo's LibreChat server and a PDF MCP helper. Stop processes by their port only.
+- **forgotPassword so far (learner, hints only, one line at a time):** email normalised (`String(...?? "").trim().toLowerCase()`), `SELECT id, email ... WHERE email = $1`, `const user = result.rows[0]`, `RESET_REPLY` constant returned when no user, `randomBytes(32).toString("hex")`, `createHash("sha256").update(token).digest("hex")`, INSERT with `NOW() + INTERVAL '30 minutes'` (check the trailing comma after `'30 minutes'` was removed). Taught: placeholders carry data never SQL; bytes/bits/hex and why 2^256 can't be guessed; hash families (MD5/SHA-1 broken, SHA-256, HMAC, argon2/bcrypt, non-crypto); fast vs slow hashing depends on whether the input is random or human-chosen.
+- **Email (decided: learn it properly):** Nodemailer + Ethereal now (fake SMTP, preview URL), real provider later. Explainer page "How Email Works" https://claude.ai/artifact/EGMvqYLpbizQARTLAzAsm4 (route app → MSA → DNS MX → receiving MTA → mailbox → IMAP; SMTP/HTTP API/IMAP/POP3 + ports; live SMTP conversation; email anatomy, envelope vs headers, MIME; SPF/DKIM/DMARC; dev vs prod). Next steps: `npm install nodemailer` in backend, `services/emailService.js` (transporter from SMTP_* env vars, `sendPasswordResetEmail(to, link)`), Ethereal account into .env, call it from forgotPassword, log `nodemailer.getTestMessageUrl(info)` in dev.
+- **Next:** write `forgotPassword` step by step (validate email with Zod, find user, `crypto.randomBytes(32).toString("hex")`, SHA-256 hash, insert with `NOW() + INTERVAL '30 minutes'`, print the link in dev, same reply always), add a rate limiter, then `resetPassword` (hash token, find unused + unexpired, transaction: argon2 new password, set used_at, delete the user's other tokens and their sessions from `user_sessions` (`sess->>'userId'`)), then test from the React pages.
 
 ### Resume here - 2026-12-08 (npm audit done; next = password reset)
 
@@ -164,15 +236,17 @@ Last updated: 2026-12-08 (rate limiting, helmet, CSRF, npm audit done; next = pa
    6. Tests: checkout, webhook (signed test payloads), order list/detail/pay/cancel, ownership 404s — moved to section 5 (testing depth).
    7. Tidy: remove dead preview JSX in `CheckoutPage.jsx`, move `validateWith` to its own file, reject services in `addToCart`, rename `getOrders.js` -> `ordersController.js`.
    8. Optional: put items back in the basket when an order expires; a payment-success page that shows "Confirming…".
-4. Service availability/bookings: conflict prevention and locking; messaging/notifications as further resources.
-5. **IN PROGRESS:** security and auth hardening — ~~known login bugs~~ (done 2026-12-06), ~~rate limiting~~ (done 2026-12-08), ~~security headers~~ (helmet, done 2026-12-08), ~~CSRF~~ (done 2026-12-08), ~~`npm audit`~~ (done 2026-12-08), password reset (NEXT, last Marketspace topic); then (moved to the pharmacy app per the 2026-12-08 decision) integration tests for identity, authorization and the order/payment flow; debugging practice.
+4. **DONE (2026-12-11, Claude at request):** service availability and bookings with a database-enforced double-booking guard; messaging/notifications not planned.
+5. **DONE (2026-12-11):** security and auth hardening — ~~known login bugs~~ (2026-12-06), ~~rate limiting~~, ~~security headers~~ (helmet), ~~CSRF~~, ~~`npm audit`~~ (2026-12-08), ~~password reset + email~~ (2026-12-11, with automated tests); then (moved to the pharmacy app per the 2026-12-08 decision) integration tests for identity, authorization and the order/payment flow; debugging practice.
 6. Migrations, advanced SQL/indexes/EXPLAIN, architecture/refactoring, performance/caching, queues, deployment/CI, observability, and deeper Node internals as the app needs them.
 
 This is a learning sequence, not a claim that earlier curriculum phases are fully mastered. Existing verification below is historical and was not rerun for this documentation update.
 
-## Overall progress estimate: about 70%
+## Overall progress estimate: about 80%
 
-Rough estimate against the full roadmap. Up from 66% (2026-12-06) after login bug fixes, layered rate limiting, security headers, CSRF and npm audit. Security section: only password reset left (~1%). Per the 2026-12-08 decision, the rest of the roadmap is learned in the pharmacy app, so Marketspace's own finish line is password reset + push + README. Still ahead (in the pharmacy app): TypeScript, broader testing, migrations tooling, advanced SQL and indexes, caching, queues, Docker, deployment, observability and AI features. It is not a test-coverage or code-completion metric.
+2026-12-12: +4% for migrations, now complete (concepts, the baseline, a hand-built runner understood line by line, switched to node-pg-migrate with --fake baseline, up/down/up practised, 0002 and 0003 applied, a fresh DB built from migrations alone passes 36/36 tests, schema.sql retired, seed.sql bug fixed).
+
+Rough estimate against the full roadmap. Up from 66% (2026-12-06) after login bug fixes, layered rate limiting, security headers, CSRF, npm audit, password reset with real email, and bookings with a database-enforced double-booking guard (2026-12-11). Security section done (1%), bookings done (4%). Next: migrations (in Marketspace, per the 2026-12-11 plan change), then push + README. Still ahead (in the pharmacy app): TypeScript, broader testing, advanced SQL and indexes, caching, queues, Docker, deployment, observability and AI features. It is not a test-coverage or code-completion metric.
 
 ## Public marketplace foundation — complete
 

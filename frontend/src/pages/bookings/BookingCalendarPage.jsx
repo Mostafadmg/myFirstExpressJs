@@ -14,6 +14,9 @@ export function BookingCalendarPage() {
   const [slots, setSlots] = useState([]);
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState(null);
+  const [bookingError, setBookingError] = useState(null);
+  const [booking, setBooking] = useState(false);
+  const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
     setStatus("loading");
@@ -26,11 +29,22 @@ export function BookingCalendarPage() {
         setError(err);
         setStatus("error");
       });
-  }, [listingId, date]);
+  }, [listingId, date, refresh]);
 
   async function handleBook(slot) {
-    const booking = await createBooking(listingId, slot.start, slot.end);
-    navigate(`/bookings/mine`, { state: { justBooked: booking.id } });
+    setBookingError(null);
+    setBooking(true);
+    try {
+      const created = await createBooking(Number(listingId), slot.start, slot.end);
+      navigate(`/bookings/mine`, { state: { justBooked: created.id } });
+    } catch (err) {
+      // e.g. 409: someone else took this slot a moment ago. Show why, and
+      // reload the slots so the taken one appears unavailable.
+      setBookingError(err);
+      setRefresh((n) => n + 1);
+    } finally {
+      setBooking(false);
+    }
   }
 
   return (
@@ -41,6 +55,7 @@ export function BookingCalendarPage() {
         <label>Date</label>
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       </div>
+      {bookingError && <ErrorMessage error={bookingError} />}
       {status === "loading" && <LoadingSpinner />}
       {status === "error" && <ErrorMessage error={error} />}
       {status === "success" && slots.length === 0 && <EmptyState message="No available slots on this date." />}
@@ -50,7 +65,7 @@ export function BookingCalendarPage() {
             <button
               key={slot.start}
               className="card slot"
-              disabled={!slot.isAvailable}
+              disabled={!slot.isAvailable || booking}
               onClick={() => handleBook(slot)}
             >
               {new Date(slot.start).toLocaleTimeString()} - {new Date(slot.end).toLocaleTimeString()}

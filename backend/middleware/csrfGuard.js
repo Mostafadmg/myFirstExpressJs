@@ -16,6 +16,8 @@ export function csrfGuard(req, res, next) {
   if (!origin) return next();
 
   // 5. A browser on another site sent this: forged request.
+  // Details go to our logs only; the reply stays vague.
+  console.warn(`CSRF blocked: ${req.method} ${req.originalUrl} from Origin ${origin}`);
   return res
     .status(403)
     .json({ message: "Request blocked: it did not come from Marketspace." });
